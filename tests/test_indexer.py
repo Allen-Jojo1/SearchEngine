@@ -2,11 +2,11 @@ import unittest
 
 import analytics
 from indexer import *
-
+import storage
 
 class MyTestCase(unittest.TestCase):
     def setUp(self):
-        self.indexer = Indexer(analytics.AnalyticsTracker())
+        self.indexer = Indexer(analytics.AnalyticsTracker(), storage.Storage(10000))
 
 
     def test_check_duplicate_url(self):

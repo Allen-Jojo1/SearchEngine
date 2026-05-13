@@ -1,14 +1,24 @@
 # indexer.py
-import analytics
+# Handles creating inverted index, using
+#   tokenizer's output to get the tokens of a document
+#   token_processer.py to parse the tokens into a frequency/scoring dictionary
+#   storage's storage_obj to store the inverted index to disk
+#   analytics's analytics_obj to track the statistics for report
+#
+
+import token_processor
+
 
 class Indexer:
-    def __init__(self, analytics_obj):
+    def __init__(self, analytics_obj, storage_obj):
         self._doc_id_to_url_dict = dict()
         self._unique_url_hash_set = set()
         self._next_doc_id = 0
 
         self._inverted_index = dict()   # token -> Postings object
         self._analytics_obj = analytics_obj
+        self._storage_obj = storage_obj
+        self._token_processor = token_processor.TokenProcessor()
 
 
     def process_full_document_iterator(self, doc_iter: 'document iterator') -> None:
@@ -20,6 +30,10 @@ class Indexer:
 
     def _process_single_document(self, url: str, token_iter: 'iter(str)') -> None:
         doc_id = self.assign_url_doc_id_num(url)
+        token_score_dict = self._token_processor.process_tokens(token_iter)
+
+        for token, score_tuple in token_score_dict.items():
+            pass
 
 
     def _assign_url_doc_id_num(self, url) -> int:
