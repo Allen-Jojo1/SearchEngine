@@ -1,15 +1,20 @@
 # indexer.py
-
+import analytics
 
 class Indexer:
-    def __init__(self):
+    def __init__(self, analytics_obj):
         self._doc_id_to_url_dict = dict()
         self._unique_url_hash_set = set()
         self._next_doc_id = 0
 
+        self._inverted_index = dict()   # token -> Postings object
+        self._analytics_obj = analytics_obj
+
+
     def process_full_document_iterator(self, doc_iter: 'document iterator') -> None:
         # Essentially the main() of this class
         for (url, token_iter) in doc_iter:
+            self._analytics_obj.doc_amount += 1
             self._process_single_document(url, token_iter)
 
 

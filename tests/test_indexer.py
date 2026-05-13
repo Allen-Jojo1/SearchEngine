@@ -1,10 +1,12 @@
 import unittest
+
+import analytics
 from indexer import *
 
 
 class MyTestCase(unittest.TestCase):
     def setUp(self):
-        self.indexer = Indexer()
+        self.indexer = Indexer(analytics.AnalyticsTracker())
 
 
     def test_check_duplicate_url(self):
