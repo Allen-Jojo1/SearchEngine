@@ -1,0 +1,41 @@
+# indexer.py
+
+
+class Indexer:
+    def __init__(self):
+        self._doc_id_to_url_dict = dict()
+        self._unique_url_hash_set = set()
+        self._next_doc_id = 0
+
+    def process_full_document_iterator(self, doc_iter: 'document iterator') -> None:
+        # Essentially the main() of this class
+        for (url, token_iter) in doc_iter:
+            self._process_single_document(url, token_iter)
+
+
+    def _process_single_document(self, url: str, token_iter: 'iter(str)') -> None:
+        doc_id = self.assign_url_doc_id_num(url)
+
+
+    def _assign_url_doc_id_num(self, url) -> int:
+        try:
+            self._check_duplicate_url(url)
+        except ValueError as v:
+            print(v)    # Print error to tell if dataset is flawed
+            for doc_id, dict_url in self._doc_id_to_url_dict.items():
+                if dict_url == url:
+                    return doc_id
+
+        self._doc_id_to_url_dict[self._next_doc_id] = url
+        self._next_doc_id += 1
+
+        return self._next_doc_id - 1
+
+
+    def _check_duplicate_url(self, url: str) -> None:
+        url_hash = hash(url)
+
+        if url_hash not in self._unique_url_hash_set:
+            self._unique_url_hash_set.add(url_hash)
+        else:
+            raise ValueError(f'Found duplicate URL: {url}')

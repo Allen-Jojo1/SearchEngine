@@ -1,0 +1,26 @@
+import unittest
+from indexer import *
+
+
+class MyTestCase(unittest.TestCase):
+    def setUp(self):
+        self.indexer = Indexer()
+
+
+    def test_check_duplicate_url(self):
+        self.indexer._check_duplicate_url('www.google.com')
+        self.indexer._check_duplicate_url('www.youtube.com')
+        self.indexer._check_duplicate_url('www.yahoo.com')
+
+        with self.assertRaises(ValueError):
+            self.indexer._check_duplicate_url('www.google.com')
+
+
+    def test_assign_doc_id_to_url(self):
+        self.assertEqual(0, self.indexer._assign_url_doc_id_num('www.google.com'))
+        self.assertEqual(1, self.indexer._assign_url_doc_id_num('www.youtube.com'))
+        self.assertEqual(2, self.indexer._assign_url_doc_id_num('www.yahoo.com'))
+        self.assertEqual(0, self.indexer._assign_url_doc_id_num('www.google.com'))
+
+if __name__ == '__main__':
+    unittest.main()
