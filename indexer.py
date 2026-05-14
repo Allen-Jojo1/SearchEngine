@@ -1,4 +1,5 @@
 # indexer.py
+
 # Handles creating inverted index, using
 #   tokenizer's output to get the tokens of a document
 #   token_processer.py to parse the tokens into a frequency/scoring dictionary
@@ -29,7 +30,7 @@ class Indexer:
 
 
     def _process_single_document(self, url: str, token_iter: 'iter(str)') -> None:
-        doc_id = self.assign_url_doc_id_num(url)
+        doc_id = self._assign_url_doc_id_num(url)
         token_score_dict = self._token_processor.process_tokens(token_iter)
 
         for token, score_tuple in token_score_dict.items():

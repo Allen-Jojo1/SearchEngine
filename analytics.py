@@ -1,4 +1,4 @@
-
+# analytics.py
 
 class AnalyticsTracker:
     def __init__(self):

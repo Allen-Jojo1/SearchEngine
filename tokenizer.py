@@ -1,4 +1,5 @@
-# tokenizer.py- Iterates through each JSON file in the dataset and returns: (url, token_iterator)
+# tokenizer.py
+# Iterates through each JSON file in the dataset and returns: (url, token_iterator)
 # Output format: Iterator[Tuple[str, Iterator[str]]] as said on structured document
 
 import os
