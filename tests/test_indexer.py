@@ -6,7 +6,8 @@ import storage
 
 class MyTestCase(unittest.TestCase):
     def setUp(self):
-        self.indexer = Indexer(analytics.AnalyticsTracker(), storage.Storage(10000))
+        self.indexer = Indexer(analytics.AnalyticsTracker(),
+                               storage.Storage(10000, 'partial_indexes'))
 
 
     def test_check_duplicate_url(self):

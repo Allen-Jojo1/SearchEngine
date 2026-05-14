@@ -4,7 +4,8 @@ import json
 import os
 
 class Storage:
-    def __init__(self, postings_size_threshold: int):
+    def __init__(self, postings_size_threshold: int,
+                 index_dir: str):
         self._postings_size_threshold = postings_size_threshold     # Amount of postings before writing required
         self._index_dir = index_dir
         self._partial_index_count = 0
