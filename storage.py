@@ -86,13 +86,57 @@ class Storage:
         return filename[start_index:end_index + 1]
 
 
-    def merge_two_partial_indexes(self, file1: str, file2: str) -> str:
+    def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
+        pass
+
+    def merge_two_partial_indexes(self, file_path1: str, file_path2: str) -> str:
         """
         Given two file paths, merges the partial indexes into new file
         and returns new file path
         """
-        num_signature = self.get_partial_index_identifier(file1) + '-' + self.get_partial_index_identifier(file2)
+        num_signature = (self.get_partial_index_identifier(file_path1) + '-' +
+                         self.get_partial_index_identifier(file_path2))
         merged_path = os.path.join(self._index_dir, f'partial_index_{num_signature}.jsonl')
+        line1 = None    # for file1's current line
+        line2 = None    # for file2's current line
+        with (open(merged_path, 'w', encoding='utf-8') as merged_file,
+              open(file_path1, 'r', encoding='utf-8') as file1,
+              open(file_path2, 'r', encoding='utf-8') as file2):
+            while True:
+                if line1 is None:
+                    line1 = file1.readline()
+                    if line1 == '':
+                        # Crash-prevention using empty dictionary placeholder
+                        line1 = '{}'
+
+                if line2 is None:
+                    line2 = file2.readline()
+                    if line2 == '':
+                        # Crash-prevention using empty dictionary placeholder
+                        line2 = '{}'
+
+                if line1 == '{}' and line2 == '{}':
+                    # EOF reached, exit loop
+                    break
+
+                entry1 = json.loads(line1)
+                entry2 = json.loads(line2)
+
+                if 'token' in entry1 and 'token' in entry2 and entry1['token'] == entry2['token']:
+                    # All lines exist and equal; merge the two and write it in
+                    merged_entry = self.merge_two_entries(entry1, entry2)
+                    merged_file.write(json.dumps(merged_entry) + '\n')
+                    line1, line2 = None
+                elif ('token' not in entry2 and 'token' in entry1) or entry1['token'] < entry2['token']:
+                    # entry1 comes first alphabetically or entry2 finished, write entry1 in
+                    merged_file.write(json.dumps(entry1) + '\n')
+                    line1 = None
+                else:
+                    # entry2 comes first alphabetically or entry1 finished, write it in
+                    merged_file.write(json.dumps(entry2) + '\n')
+                    line2 = None
+
+        return merged_path
 
 
     def merge_all_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
