@@ -87,7 +87,7 @@ def test_file_and_dataset():
         print("file tokens:", tokens)
 
         assert url == "https://example.com/my-page"
-        assert "grocery" in tokens
+        assert "groceri" in tokens
         assert "list" in tokens
         assert "appl" in tokens
         assert "banana" in tokens
