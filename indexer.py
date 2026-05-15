@@ -54,6 +54,7 @@ class Indexer:
     # (intended to be called once from main).
     def finalize(self, statistics_path="statistics.txt"):
         self._storage_obj.flush_inverted_to_disk(self._inverted_index)
+        self._storage_obj.merge_all_partial_indexes()
         self._write_statistics(statistics_path)
 
     # Added: insert or merge one posting per (token, doc_id) and record token for unique-token statistics.

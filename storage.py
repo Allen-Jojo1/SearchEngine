@@ -63,18 +63,67 @@ class Storage:
             total += os.path.getsize(fp) / 1024.0
         return total
 
-    def merge_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
+    def get_partial_index_identifier(self, file_path: str) -> str:
+        """
+        Given file path, returns its identifier (number or number dash combination)
+        """
+        filename = os.path.basename(file_path)
+        numbers = '0123456789'
+        for char_index in range(len(filename)):
+            if filename[char_index] in numbers:
+                start_index = char_index
+                break
+        else:
+            return ''
+
+        for char_index in range(len(filename) - 1, -1, -1):
+            if filename[char_index] in numbers:
+                end_index = char_index
+                break
+        else:
+            return ''
+
+        return filename[start_index:end_index + 1]
+
+
+    def merge_two_partial_indexes(self, file1: str, file2: str) -> str:
+        """
+        Given two file paths, merges the partial indexes into new file
+        and returns new file path
+        """
+        num_signature = self.get_partial_index_identifier(file1) + '-' + self.get_partial_index_identifier(file2)
+        merged_path = os.path.join(self._index_dir, f'partial_index_{num_signature}.jsonl')
+
+
+    def merge_all_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
         # PROBLEM: Final file is not formatted to be processed by the search engine
         # Merges all partial index files into one final index file.
         
         final_path = os.path.join(self._index_dir, final_filename)
 
+        # Merge two partial indexes at one time
+        file1 = None
+        file2 = None
         with open(final_path, "w", encoding="utf-8") as final_file:
-            for file_path in self._partial_index_files:
-                with open(file_path, "r", encoding="utf-8") as partial_file:
-                    for line in partial_file:
-                        entry = json.loads(line)
-                        final_file.write(json.dumps(entry) + "\n")
+            while len(self._partial_index_files) > 1:
+                # Iterate the list as a copy to allow mid-iteration modification
+                for file_path in self._partial_index_files[:]:
+                    if file1 is None:
+                        file1 = file_path
+                    elif file2 is None:
+                        file2 = file_path
+                    else:
+                        self._partial_index_files.remove(file1)
+                        self._partial_index_files.remove(file2)
+                        self._partial_index_files.append(self.merge_two_partial_indexes(file1, file2))
+                        file1 = None
+                        file2 = None
+
+            last_file_path = self._partial_index_files[0]
+            with open(last_file_path, "r", encoding="utf-8") as last_file:
+                for line in last_file:
+                    entry = json.loads(line)
+                    final_file.write(json.dumps(entry) + "\n")
 
         return final_path
 
@@ -85,14 +134,13 @@ class Storage:
         return size_bytes / 1024 #converting to kil byte
     
     def get_unique_token_count(self, file_path: str) -> int:
-    # REFACTOR: Use unique hash values to save on memory
-    # Counts unique tokens in a JSONL index file.
+        # Counts unique tokens in a JSONL index file.
 
         unique_tokens = set()
 
         with open(file_path, "r", encoding="utf-8") as file:
             for line in file:
                 entry = json.loads(line)
-                unique_tokens.add(entry["token"])
+                unique_tokens.add(hash(entry["token"]))
 
         return len(unique_tokens)

@@ -29,5 +29,13 @@ class MyTestCase(unittest.TestCase):
             self.assertEqual(True, text_chunk.index('my') < text_chunk.index('tokens'))
 
 
+    def test_get_partial_index_identifier_works_for_numbers_and_dashes(self):
+        file_path1 = 'partial_indexes\\partial_index_0.jsonl'
+        file_path2 = 'partial_indexes\\partial_index_0-10.jsonl'
+
+        self.assertEqual('0', self.storage.get_partial_index_identifier(file_path1))
+        self.assertEqual('0-10', self.storage.get_partial_index_identifier(file_path2))
+
+
 if __name__ == '__main__':
     unittest.main()
