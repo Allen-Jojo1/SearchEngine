@@ -87,7 +87,42 @@ class Storage:
 
 
     def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
-        pass
+        assert entry1['token'] == entry2['token']
+        postings1 = iter(entry1['postings'])
+        postings2 = iter(entry2['postings'])
+        final_postings = []
+
+        posting1 = None
+        posting2 = None
+        try:
+            while True:
+                if posting1 is None:
+                    posting1 = next(postings1)
+                if posting2 is None:
+                    posting2 = next(postings2)
+
+                if posting1['doc_id'] < posting2['doc_id']:
+                    final_postings.append(posting1)
+                    posting1 = None
+                else:
+                    final_postings.append(posting2)
+                    posting2 = None
+        except StopIteration:
+            pass
+
+        try:
+            while True:
+                final_postings.append(next(postings1))
+        except StopIteration:
+            pass
+
+        try:
+            while True:
+                final_postings.append(next(postings2))
+        except StopIteration:
+            pass
+
+        return final_postings
 
     def merge_two_partial_indexes(self, file_path1: str, file_path2: str) -> str:
         """
