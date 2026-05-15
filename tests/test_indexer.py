@@ -4,7 +4,7 @@ import analytics
 from indexer import *
 import storage
 
-class MyTestCase(unittest.TestCase):
+class IndexerTests(unittest.TestCase):
     def setUp(self):
         self.indexer = Indexer(analytics.AnalyticsTracker(),
                                storage.Storage(10000, 'partial_indexes'))

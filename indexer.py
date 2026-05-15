@@ -29,9 +29,9 @@ class Indexer:
             self._process_single_document(url, token_iter)
 
 
-    def _process_single_document(self, url: str, token_iter: 'iter(str)') -> None:
+    def _process_single_document(self, url: str, token_tuple_iter: 'iter(tuple(str, str))') -> None:
         doc_id = self._assign_url_doc_id_num(url)
-        token_score_dict = self._token_processor.process_tokens(token_iter)
+        token_score_dict = self._token_processor.process_tokens(token_tuple_iter)
 
         for token, score_tuple in token_score_dict.items():
             pass

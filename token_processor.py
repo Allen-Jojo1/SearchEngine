@@ -4,5 +4,5 @@
 # dictionary or scoring dictionary
 
 class TokenProcessor:
-    def process_tokens(self, token_iter: 'iter(str)') -> dict:
+    def process_tokens(self, token_iter: 'iter(tuple(str, str))') -> dict:
         pass
