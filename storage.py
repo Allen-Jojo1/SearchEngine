@@ -64,6 +64,7 @@ class Storage:
         return total
 
     def merge_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
+        # PROBLEM: Final file is not formatted to be processed by the search engine
         # Merges all partial index files into one final index file.
         
         final_path = os.path.join(self._index_dir, final_filename)
@@ -84,6 +85,7 @@ class Storage:
         return size_bytes / 1024 #converting to kil byte
     
     def get_unique_token_count(self, file_path: str) -> int:
+    # REFACTOR: Use unique hash values to save on memory
     # Counts unique tokens in a JSONL index file.
 
         unique_tokens = set()

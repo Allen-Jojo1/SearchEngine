@@ -40,6 +40,8 @@ class Indexer:
         self._storage_obj = storage_obj
         self._token_processor = token_processor.TokenProcessor()
         # Added: remember every token seen so unique_tokens in statistics stays correct after partial flushes.
+        # REFACTOR: Leave it to analytics_obj to calculate unique_tokens once final index is done;
+        #   keeping set of EVERY token wastes precious memory.
         self._all_tokens_seen = set()
 
     def process_full_document_iterator(self, doc_iter):
@@ -48,7 +50,8 @@ class Indexer:
             self._analytics_obj.doc_amount += 1
             self._process_single_document(url, token_iter)
 
-    # Added: flush last in-memory chunk via storage then write statistics.txt (intended to be called once from main).
+    # Added: flush last in-memory chunk via storage then write statistics.txt
+    # (intended to be called once from main).
     def finalize(self, statistics_path="statistics.txt"):
         self._storage_obj.flush_inverted_to_disk(self._inverted_index)
         self._write_statistics(statistics_path)
@@ -78,7 +81,7 @@ class Indexer:
         if not token_score_dict:
             return
 
-        # Changed: replaced empty loop—build inverted index postings from the score dict and maybe flush.
+        # Changed: Build inverted index postings from the score dict and maybe flush.
         for token, score in token_score_dict.items():
             freq = _frequency_from_score(score)
             if freq <= 0:
@@ -89,6 +92,7 @@ class Indexer:
 
     # Added: write statistics.txt (tab-separated); index size KB comes from storage partial file totals.
     def _write_statistics(self, path):
+        # REFACTOR: Move into analytics.py (and add another method to update its stats)
         docs = self._analytics_obj.doc_amount
         unique = len(self._all_tokens_seen)
         kb = self._storage_obj.partial_indexes_total_size_kb()
