@@ -38,12 +38,37 @@ class Storage:
     
     def merge_partial_indexes(self, final_filename: str = "final_index.json") -> str:
         # Merges all partial index files into one final index file.
-        pass
+        
+        final_index = {}
+
+        for file_path in self._partial_index_files:
+            with open(file_path, "r", encoding="utf-8") as file:
+                partial_index = json.load(file)
+
+            for token, postings in partial_index.items():
+                if token not in final_index:
+                    final_index[token] = []
+
+                final_index[token].extend(postings)
+
+        final_index = dict(sorted(final_index.items()))
+
+        final_path = os.path.join(self._index_dir, final_filename)
+
+        with open(final_path, "w", encoding="utf-8") as file:
+            json.dump(final_index, file)
+
+        return final_path
 
     def get_index_size_kb(self, file_path: str) -> float:
         # Returns the size of the index file on disk in KB.
-        pass
+
+        size_bytes = os.path.getsize(file_path)
+        return size_bytes / 1024 #converting to kil byte
     
     def get_unique_token_count(self, file_path: str) -> int:
         # Counts how many unique tokens are in the final index.
-        pass
+
+        with open(file_path, "r", encoding="utf-8") as file:
+            final_index = json.load(file)
+        return len(final_index)
