@@ -1,6 +1,6 @@
 # tokenizer.py
 # Iterates through each JSON file in the dataset and returns: (url, token_iterator)
-# Output format: Iterator[Tuple[str, Iterator[str]]] as said on structured document
+# Output format:  Iterator[Tuple[str, Iterator[Tuple[str, str]]]] as said on structured document
 
 import os
 import json
@@ -15,16 +15,8 @@ from nltk.stem import PorterStemmer
 stemmer = PorterStemmer()
 
 
-def extract_text_from_html(html_content: str) -> str: #Converts raw HTML into plain visible text
-    #parses the HTML content
-    soup = BeautifulSoup(html_content, "html.parser")
-  
-    return soup.get_text(" ")
-    #should remove HTML tags and separates text with spaces
-
-
 def tokenize_text(text: str) -> Iterator[str]: #Finds all alphanumeric tokens in the text
-  
+
     lower_text = text.lower()
   
     # "CS-121 is fun!" becomes "cs", "121", "is", "fun"....(finding every alphanumeric sequence shown)
@@ -34,30 +26,44 @@ def tokenize_text(text: str) -> Iterator[str]: #Finds all alphanumeric tokens in
         yield match.group()
 
 
-def stem_tokens(tokens: Iterator[str]) -> Iterator[str]: #Applies Porter stemming to each token
-
-    for token in tokens:
-
-        # Stem the token....ex: "running" becomes "run".
-        yield stemmer.stem(token)
-
-
-def tokenize_html(html_content: str) -> Iterator[str]: #Converts one page's HTML content into an iterator of stemmed tokens
-
-    #Remove HTML tags and get plain text
-    text = extract_text_from_html(html_content)
-
-    #Break text into lowercase alphanumeric tokens
-    tokens = tokenize_text(text)
-
-    #Stem each one
-    stemmed_tokens = stem_tokens(tokens)
-
-    #Return the final token iterator
-    return stemmed_tokens
+def tokenize_text_with_emphasis(text: str, emphasis_type: str) -> Iterator[Tuple[str, str]]:
+    # Turn text into tokenn and then stem each token, and attach its emphasis type
+    for token in tokenize_text(text):
+        stemmed_token = stem_token(token)
+        yield stemmed_token, emphasis_type
 
 
-def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[str]]]:
+def stem_token(token: str) -> str:
+    # Stem one token, example like..."running" becomes "run".
+    return stemmer.stem(token)
+
+
+def tokenize_html(html_content: str) -> Iterator[Tuple[str, str]]:
+    soup = BeautifulSoup(html_content, "html.parser")
+
+    # Title words are important
+    for title_tag in soup.find_all("title"):
+        title_text = title_tag.get_text(" ")
+        yield from tokenize_text_with_emphasis(title_text, "title")
+
+    # so are Header words 
+    for header_tag in soup.find_all(["h1", "h2", "h3"]):
+        header_text = header_tag.get_text(" ")
+        yield from tokenize_text_with_emphasis(header_text, "header")
+
+    # so are Bold words
+    for bold_tag in soup.find_all(["b", "strong"]):
+        bold_text = bold_tag.get_text(" ")
+        yield from tokenize_text_with_emphasis(bold_text, "bold")
+
+    # Normal page text includes all visible text, including title/header/bold words again
+    # since important words should count as normal as well
+    normal_text = soup.get_text(" ")
+    yield from tokenize_text_with_emphasis(normal_text, "none")
+
+
+
+def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[Tuple[str, str]]]]:
     #Reads one JSON file and returns: (url, token_iterator)
     #should return None if the file is missing a URL or content
 
@@ -92,7 +98,9 @@ def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[str]]]:
         return None
 
 
-def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[str]]]: # Iterates through all JSON files in the dataset folder
+def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[Tuple[str, str]]]]: 
+    # Iterates through all JSON files in the dataset folder
+
     #walk through set folder and all subfolders
     for root, dirs, files in os.walk(data_dir):
             #dirs not used(os.walk handles subfolders auto)
@@ -109,6 +117,10 @@ def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[str]]]: # It
             #If the file was valid, yield URL and token iterator
             if result is not None:
                 yield result
+
+
+
+
 
 
 
