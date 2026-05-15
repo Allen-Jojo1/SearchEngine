@@ -60,7 +60,9 @@ class Indexer:
     def _upsert_posting(self, token, doc_id, freq):
         self._all_tokens_seen.add(token)
         lst = self._inverted_index.get(token)
-        row = {"doc_id": doc_id, "frequency": freq, "tfidf_score": 0.0}
+        row = {"doc_id": doc_id, "frequency": freq,
+               #"tfidf_score": 0.0  # "for MS1, add only the term frequency"
+               }
         if lst is None:
             self._inverted_index[token] = [row]
             return
@@ -69,7 +71,7 @@ class Indexer:
                 lst[i] = {
                     "doc_id": doc_id,
                     "frequency": old["frequency"] + freq,
-                    "tfidf_score": old.get("tfidf_score", 0.0),
+                    #"tfidf_score": old.get("tfidf_score", 0.0),    # "for MS1, add only the term frequency"
                 }
                 return
         lst.append(row)
