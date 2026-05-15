@@ -20,18 +20,20 @@ class Storage:
         #       .tfidf_score -> int
         if not inverted_index:
             return
-        
-        sorted_index = dict(sorted(inverted_index.items()))
 
-        # Create a unique filename for each partial index
-        file_path = os.path.join(self._index_dir,
-            f"partial_index_{self._partial_index_count}.json"
+        file_path = os.path.join(
+            self._index_dir,
+            f"partial_index_{self._partial_index_count}.jsonl"
         )
-        # Write the sorted partial index to a JSON file
-        with open(file_path, "w", encoding="utf-8") as file:
-            json.dump(sorted_index, file)
 
-        # Save this file path & its count so we can merge it later
+        with open(file_path, "w", encoding="utf-8") as file:
+            for token, postings in sorted(inverted_index.items()):
+                line = {
+                    "token": token,
+                    "postings": postings
+                }
+                file.write(json.dumps(line) + "\n")
+
         self._partial_index_files.append(file_path)
         self._partial_index_count += 1
 
@@ -64,24 +66,14 @@ class Storage:
     def merge_partial_indexes(self, final_filename: str = "final_index.json") -> str:
         # Merges all partial index files into one final index file.
         
-        final_index = {}
-
-        for file_path in self._partial_index_files:
-            with open(file_path, "r", encoding="utf-8") as file:
-                partial_index = json.load(file)
-
-            for token, postings in partial_index.items():
-                if token not in final_index:
-                    final_index[token] = []
-
-                final_index[token].extend(postings)
-
-        final_index = dict(sorted(final_index.items()))
-
         final_path = os.path.join(self._index_dir, final_filename)
 
-        with open(final_path, "w", encoding="utf-8") as file:
-            json.dump(final_index, file)
+        with open(final_path, "w", encoding="utf-8") as final_file:
+            for file_path in self._partial_index_files:
+                with open(file_path, "r", encoding="utf-8") as partial_file:
+                    for line in partial_file:
+                        entry = json.loads(line)
+                        final_file.write(json.dumps(entry) + "\n")
 
         return final_path
 

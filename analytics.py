@@ -1,4 +1,5 @@
 # analytics.py
+import os 
 
 class AnalyticsTracker:
     def __init__(self):
