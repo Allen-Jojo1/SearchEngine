@@ -35,7 +35,32 @@ class Storage:
         self._partial_index_files.append(file_path)
         self._partial_index_count += 1
 
-    
+    def posting_count(self, inverted_index):
+        """How many (token, doc_id) postings are held in this in-memory inverted index."""
+        total = 0
+        for postings in inverted_index.values():
+            total += len(postings)
+        return total
+
+    def flush_inverted_to_disk(self, inverted_index):
+        """Write a non-empty inverted index as one partial file, then clear the dict in place."""
+        if not inverted_index:
+            return
+        self.write_partial_index_to_disk(inverted_index)
+        inverted_index.clear()
+
+    def flush_if_threshold_reached(self, inverted_index):
+        """Spill to disk when RAM posting count reaches postings_size_threshold."""
+        if self.posting_count(inverted_index) >= self._postings_size_threshold:
+            self.flush_inverted_to_disk(inverted_index)
+
+    def partial_indexes_total_size_kb(self):
+        """Sum on-disk size (KB) of all partial index files written so far."""
+        total = 0.0
+        for fp in self._partial_index_files:
+            total += os.path.getsize(fp) / 1024.0
+        return total
+
     def merge_partial_indexes(self, final_filename: str = "final_index.json") -> str:
         # Merges all partial index files into one final index file.
         

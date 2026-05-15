@@ -7,8 +7,6 @@
 #   analytics's analytics_obj to track the statistics for report
 #
 
-# Added: import os for summing partial index file sizes (KB) in statistics.txt.
-import os
 import token_processor
 
 
@@ -50,29 +48,10 @@ class Indexer:
             self._analytics_obj.doc_amount += 1
             self._process_single_document(url, token_iter)
 
-    # Added: flush last in-memory chunk to disk then write statistics.txt (intended to be called once from main).
+    # Added: flush last in-memory chunk via storage then write statistics.txt (intended to be called once from main).
     def finalize(self, statistics_path="statistics.txt"):
-        self._flush_inverted_to_disk()
+        self._storage_obj.flush_inverted_to_disk(self._inverted_index)
         self._write_statistics(statistics_path)
-
-    # Added: count (token, doc_id) postings in RAM to compare against storage postings_size_threshold.
-    def _posting_count(self):
-        total = 0
-        for postings in self._inverted_index.values():
-            total += len(postings)
-        return total
-
-    # Added: write current inverted index through storage then clear it (no-op if empty).
-    def _flush_inverted_to_disk(self):
-        if not self._inverted_index:
-            return
-        self._storage_obj.write_partial_index_to_disk(self._inverted_index)
-        self._inverted_index = dict()
-
-    # Added: spill a partial index via storage when RAM posting count reaches the configured threshold.
-    def _maybe_flush(self):
-        if self._posting_count() >= self._storage_obj._postings_size_threshold:
-            self._flush_inverted_to_disk()
 
     # Added: insert or merge one posting per (token, doc_id) and record token for unique-token statistics.
     def _upsert_posting(self, token, doc_id, freq):
@@ -106,16 +85,13 @@ class Indexer:
                 continue
             self._upsert_posting(token, doc_id, freq)
 
-        self._maybe_flush()
+        self._storage_obj.flush_if_threshold_reached(self._inverted_index)
 
-    # Added: write statistics.txt (tab-separated) with doc count, unique tokens, and total KB of partial index files.
+    # Added: write statistics.txt (tab-separated); index size KB comes from storage partial file totals.
     def _write_statistics(self, path):
         docs = self._analytics_obj.doc_amount
         unique = len(self._all_tokens_seen)
-        kb = 0.0
-        files = getattr(self._storage_obj, "_partial_index_files", None) or []
-        for fp in files:
-            kb += os.path.getsize(fp) / 1024.0
+        kb = self._storage_obj.partial_indexes_total_size_kb()
         with open(path, "w", encoding="utf-8") as f:
             f.write("indexed_documents\t%d\n" % docs)
             f.write("unique_tokens\t%d\n" % unique)
