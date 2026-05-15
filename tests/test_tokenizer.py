@@ -1,113 +1,135 @@
-#test file for tokenizer
+# test file for tokenizer using unittest
 
 import os
 import json
 import tempfile
+import unittest
 
 from tokenizer import (
-    extract_text_from_html,
     tokenize_text,
-    stem_tokens,
+    stem_token,
+    tokenize_text_with_emphasis,
     tokenize_html,
     tokenize_file,
     tokenize_dataset
 )
 
 
-def test_text_from_html():
-    html = "<h1>Hello world</h1><p>I made chicken today.</p>"
-    text = extract_text_from_html(html)
+class TestTokenizer(unittest.TestCase):
 
-    print("text:", text)
+    def test_tokenize_text(self):
+        text = "I ate 2 tacos! The sauce was spicy_good."
+        tokens = list(tokenize_text(text))
 
-    assert "Hello world" in text
-    assert "I made chicken today." in text
+        self.assertEqual(
+            tokens,
+            ["i", "ate", "2", "tacos", "the", "sauce", "was", "spicy", "good"]
+        )
 
+    def test_stemming(self):
+        tokens = ["running", "cooking", "dogs", "connected"]
+        stemmed = []
 
-def test_tokenize_text():
-    text = "I ate 2 tacos! The sauce was spicy_good."
-    tokens = list(tokenize_text(text))
+        for token in tokens:
+            stemmed.append(stem_token(token))
 
-    print("tokens:", tokens)
+        self.assertIn("run", stemmed)
+        self.assertIn("cook", stemmed)
+        self.assertIn("dog", stemmed)
+        self.assertIn("connect", stemmed)
 
-    assert tokens == ["i", "ate", "2", "tacos", "the", "sauce", "was", "spicy", "good"]
+    def test_tokenize_text_with_emphasis(self):
+        result = list(tokenize_text_with_emphasis("running dogs", "bold"))
 
+        self.assertIn(("run", "bold"), result)
+        self.assertIn(("dog", "bold"), result)
 
-def test_stemming():
-    tokens = ["running", "cooking", "dogs", "connected"]
-    stemmed = list(stem_tokens(iter(tokens)))
+    def test_tokenize_html(self):
+        html = """
+        <html>
+            <head>
+                <title>Cooking Dinner</title>
+            </head>
+            <body>
+                <h1>Chicken Tacos</h1>
+                <p>I am making 3 chicken tacos.</p>
+                <strong>Very Spicy</strong>
+            </body>
+        </html>
+        """
 
-    print("stemmed:", stemmed)
+        tokens = list(tokenize_html(html))
 
-    assert "run" in stemmed
-    assert "cook" in stemmed
-    assert "dog" in stemmed
-    assert "connect" in stemmed
+        self.assertIn(("cook", "title"), tokens)
+        self.assertIn(("dinner", "title"), tokens)
 
+        self.assertIn(("chicken", "header"), tokens)
+        self.assertIn(("taco", "header"), tokens)
 
-def test_tokenize_html():
-    html = "<h1>Cooking Dinner Tonight</h1><p>I am making 3 chicken tacos.</p>"
-    tokens = list(tokenize_html(html))
+        self.assertIn(("veri", "bold"), tokens)
+        self.assertIn(("spici", "bold"), tokens)
 
-    print("html tokens:", tokens)
+        self.assertIn(("make", "none"), tokens)
+        self.assertIn(("3", "none"), tokens)
+        self.assertIn(("chicken", "none"), tokens)
+        self.assertIn(("taco", "none"), tokens)
 
-    assert "cook" in tokens
-    assert "dinner" in tokens
-    assert "tonight" in tokens
-    assert "make" in tokens
-    assert "3" in tokens
-    assert "chicken" in tokens
-    assert "taco" in tokens
+    def test_file_and_dataset(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = os.path.join(temp_dir, "sample_folder")
+            os.makedirs(folder)
 
+            file_path = os.path.join(folder, "page1.json")
 
-def test_file_and_dataset():
-    with tempfile.TemporaryDirectory() as temp_dir:
-        folder = os.path.join(temp_dir, "sample_folder")
-        os.makedirs(folder)
+            page = {
+                "url": "https://example.com/my-page#section",
+                "content": """
+                    <html>
+                        <head>
+                            <title>My Grocery List</title>
+                        </head>
+                        <body>
+                            <h1>Fresh Apples</h1>
+                            <p>I need bananas today.</p>
+                            <b>Buy Milk</b>
+                        </body>
+                    </html>
+                """,
+                "encoding": "utf-8"
+            }
 
-        file_path = os.path.join(folder, "page1.json")
+            with open(file_path, "w", encoding="utf-8") as f:
+                json.dump(page, f)
 
-        page = {
-            "url": "https://example.com/my-page#section",
-            "content": "<h1>My Grocery List</h1><p>I need apples and bananas.</p>",
-            "encoding": "utf-8"
-        }
+            result = tokenize_file(file_path)
 
-        with open(file_path, "w", encoding="utf-8") as f:
-            json.dump(page, f)
+            self.assertIsNotNone(result)
 
-        result = tokenize_file(file_path)
+            url, token_iter = result
+            tokens = list(token_iter)
 
-        assert result is not None
+            self.assertEqual(url, "https://example.com/my-page")
 
-        url, token_iter = result
-        tokens = list(token_iter)
+            self.assertIn(("groceri", "title"), tokens)
+            self.assertIn(("list", "title"), tokens)
 
-        print("url:", url)
-        print("file tokens:", tokens)
+            self.assertIn(("fresh", "header"), tokens)
+            self.assertIn(("appl", "header"), tokens)
 
-        assert url == "https://example.com/my-page"
-        assert "groceri" in tokens
-        assert "list" in tokens
-        assert "appl" in tokens
-        assert "banana" in tokens
+            self.assertIn(("buy", "bold"), tokens)
+            self.assertIn(("milk", "bold"), tokens)
 
-        dataset_results = list(tokenize_dataset(temp_dir))
+            self.assertIn(("banana", "none"), tokens)
+            self.assertIn(("today", "none"), tokens)
 
-        print("dataset results:", dataset_results)
+            dataset_results = list(tokenize_dataset(temp_dir))
 
-        assert len(dataset_results) == 1
-
-
-def run_tests():
-    test_text_from_html()
-    test_tokenize_text()
-    test_stemming()
-    test_tokenize_html()
-    test_file_and_dataset()
-
-    print("all tokenizer tests passed")
+            self.assertEqual(len(dataset_results), 1)
 
 
 if __name__ == "__main__":
-    run_tests()
+    unittest.main()
+
+
+
+
