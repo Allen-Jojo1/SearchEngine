@@ -63,7 +63,7 @@ class Storage:
             total += os.path.getsize(fp) / 1024.0
         return total
 
-    def merge_partial_indexes(self, final_filename: str = "final_index.json") -> str:
+    def merge_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
         # Merges all partial index files into one final index file.
         
         final_path = os.path.join(self._index_dir, final_filename)
@@ -84,8 +84,13 @@ class Storage:
         return size_bytes / 1024 #converting to kil byte
     
     def get_unique_token_count(self, file_path: str) -> int:
-        # Counts how many unique tokens are in the final index.
+    # Counts unique tokens in a JSONL index file.
+
+        unique_tokens = set()
 
         with open(file_path, "r", encoding="utf-8") as file:
-            final_index = json.load(file)
-        return len(final_index)
+            for line in file:
+                entry = json.loads(line)
+                unique_tokens.add(entry["token"])
+
+        return len(unique_tokens)
