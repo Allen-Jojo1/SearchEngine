@@ -10,23 +10,6 @@
 import token_processor
 
 
-# Added: map token_processor score values (int/tuple/dict) to one integer frequency per posting.
-def _frequency_from_score(score):
-    if score is None:
-        return 0
-    if isinstance(score, (int, float)):
-        return int(score)
-    if isinstance(score, (list, tuple)):
-        if not score:
-            return 0
-        return int(score[0])
-    if isinstance(score, dict):
-        for key in ("frequency", "tf", "score", "count"):
-            if key in score and score[key] is not None:
-                return int(score[key])
-        return 0
-    return 1
-
 
 class Indexer:
     def __init__(self, analytics_obj, storage_obj):
@@ -86,7 +69,8 @@ class Indexer:
 
         # Changed: Build inverted index postings from the score dict and maybe flush.
         for token, score in token_score_dict.items():
-            freq = _frequency_from_score(score)
+            # score = [frequency, tfidf_score]
+            freq = score[0]
             if freq <= 0:
                 continue
             self._upsert_posting(token, doc_id, freq)

@@ -161,7 +161,7 @@ class Storage:
                     # All lines exist and equal; merge the two and write it in
                     merged_entry = self.merge_two_entries(entry1, entry2)
                     merged_file.write(json.dumps(merged_entry) + '\n')
-                    line1, line2 = None
+                    line1, line2 = None, None
                 elif ('token' not in entry2 and 'token' in entry1) or entry1['token'] < entry2['token']:
                     # entry1 comes first alphabetically or entry2 finished, write entry1 in
                     merged_file.write(json.dumps(entry1) + '\n')
