@@ -39,25 +39,28 @@ def stem_token(token: str) -> str:
 
 
 def tokenize_html(html_content: str) -> Iterator[Tuple[str, str]]:
-    soup = BeautifulSoup(html_content, "html.parser")
+    try:
+        soup = BeautifulSoup(html_content, "html.parser")
+    except Exception as error:
+        print(f"Skipping broken HTML page: {error}")
+        return
 
     # Title words are important
     for title_tag in soup.find_all("title"):
         title_text = title_tag.get_text(" ")
         yield from tokenize_text_with_emphasis(title_text, "title")
 
-    # so are Header words 
+    # Header words are important
     for header_tag in soup.find_all(["h1", "h2", "h3"]):
         header_text = header_tag.get_text(" ")
         yield from tokenize_text_with_emphasis(header_text, "header")
 
-    # so are Bold words
+    # Bold words are important
     for bold_tag in soup.find_all(["b", "strong"]):
         bold_text = bold_tag.get_text(" ")
         yield from tokenize_text_with_emphasis(bold_text, "bold")
 
-    # Normal page text includes all visible text, including title/header/bold words again
-    # since important words should count as normal as well
+    # Normal visible text
     normal_text = soup.get_text(" ")
     yield from tokenize_text_with_emphasis(normal_text, "none")
 

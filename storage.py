@@ -9,6 +9,7 @@ class Storage:
         self._postings_size_threshold = postings_size_threshold     # Amount of postings before writing required
         self._index_dir = index_dir
         self._partial_index_count = 0
+        self._merge_count = 0
         self._partial_index_files = []
         os.makedirs(self._index_dir, exist_ok=True)
 
@@ -126,9 +127,11 @@ class Storage:
         Given two file paths, merges the partial indexes into new file
         and returns new file path
         """
-        num_signature = (self.get_partial_index_identifier(file_path1) + '-' +
-                         self.get_partial_index_identifier(file_path2))
-        merged_path = os.path.join(self._index_dir, f'partial_index_{num_signature}.jsonl')
+        merged_path = os.path.join(
+            self._index_dir,
+            f"merged_index_{self._merge_count}.jsonl"
+        )
+        self._merge_count += 1
         line1 = None    # for file1's current line
         line2 = None    # for file2's current line
         with (open(merged_path, 'w', encoding='utf-8') as merged_file,
