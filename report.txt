@@ -1,0 +1,5 @@
+Assignment 3 - Milestone 1 Report
+
+Number of indexed documents - 55393
+Number of unique tokens - 1066385
+Total size of index on disk - 302839.68 KB
