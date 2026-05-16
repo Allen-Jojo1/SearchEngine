@@ -37,5 +37,9 @@ class MyTestCase(unittest.TestCase):
         self.assertEqual('0-10', self.storage.get_partial_index_identifier(file_path2))
 
 
+    def test_merge_two_partial_indexes_work(self):
+        pass
+
+
 if __name__ == '__main__':
     unittest.main()

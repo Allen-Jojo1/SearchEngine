@@ -13,11 +13,7 @@ class Storage:
         os.makedirs(self._index_dir, exist_ok=True)
 
     def write_partial_index_to_disk(self, inverted_index: dict):
-        # inverted_index = dict[str, list[posting_named_tuple]]
-        #   where posting_named_tuple has data members:
-        #       .doc_id -> int
-        #       .frequency -> int
-        #       .tfidf_score -> int
+        # inverted_index = dict[str, list[postings_dict]]
         if not inverted_index:
             return
 
@@ -175,9 +171,7 @@ class Storage:
 
 
     def merge_all_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
-        # PROBLEM: Final file is not formatted to be processed by the search engine
         # Merges all partial index files into one final index file.
-        
         final_path = os.path.join(self._index_dir, final_filename)
 
         # Merge two partial indexes at one time
@@ -191,7 +185,8 @@ class Storage:
                         file1 = file_path
                     elif file2 is None:
                         file2 = file_path
-                    else:
+
+                    if file1 and file2:
                         self._partial_index_files.remove(file1)
                         self._partial_index_files.remove(file2)
                         self._partial_index_files.append(self.merge_two_partial_indexes(file1, file2))
