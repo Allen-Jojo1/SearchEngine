@@ -23,26 +23,23 @@ class Indexer:
         self._storage_obj = storage_obj
         self._token_processor = token_processor.TokenProcessor()
         # Added: remember every token seen so unique_tokens in statistics stays correct after partial flushes.
-        # REFACTOR: Leave it to analytics_obj to calculate unique_tokens once final index is done;
-        #   keeping set of EVERY token wastes precious memory.
-        self._all_tokens_seen = set()
+
 
     def process_full_document_iterator(self, doc_iter):
         # Essentially the main() of this class
         for (url, token_iter) in doc_iter:
             self._analytics_obj.doc_amount += 1
             self._process_single_document(url, token_iter)
+            print(f'Finished processing document URL: {url}')
 
     # Added: flush last in-memory chunk via storage then write statistics.txt
     # (intended to be called once from main).
-    def finalize(self, statistics_path="statistics.txt"):
+    def finalize(self):
         self._storage_obj.flush_inverted_to_disk(self._inverted_index)
         self._storage_obj.merge_all_partial_indexes()
-        self._write_statistics(statistics_path)
 
-    # Added: insert or merge one posting per (token, doc_id) and record token for unique-token statistics.
+    # Added: insert or merge one posting per (token, doc_id).
     def _upsert_posting(self, token, doc_id, freq):
-        self._all_tokens_seen.add(token)
         lst = self._inverted_index.get(token)
         row = {"doc_id": doc_id, "frequency": freq,
                #"tfidf_score": 0.0  # "for MS1, add only the term frequency"
@@ -77,16 +74,6 @@ class Indexer:
 
         self._storage_obj.flush_if_threshold_reached(self._inverted_index)
 
-    # Added: write statistics.txt (tab-separated); index size KB comes from storage partial file totals.
-    def _write_statistics(self, path):
-        # REFACTOR: Move into analytics.py (and add another method to update its stats)
-        docs = self._analytics_obj.doc_amount
-        unique = len(self._all_tokens_seen)
-        kb = self._storage_obj.partial_indexes_total_size_kb()
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("indexed_documents\t%d\n" % docs)
-            f.write("unique_tokens\t%d\n" % unique)
-            f.write("index_size_kb\t%.4f\n" % kb)
 
     def _assign_url_doc_id_num(self, url):
         try:

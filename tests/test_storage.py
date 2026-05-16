@@ -5,6 +5,7 @@ from storage import *
 class MyTestCase(unittest.TestCase):
     def setUp(self):
         self.storage = Storage(10, 'partial_indexes')
+        self.storage2 = Storage(10, 'sample_indexes')
 
     def test_write_partial_index_to_disk_follows_formatting(self):
         test_dictionary = {'my': [{'doc_id': 0, 'frequency': 10}],
@@ -38,7 +39,19 @@ class MyTestCase(unittest.TestCase):
 
 
     def test_merge_two_partial_indexes_work(self):
-        pass
+        self.storage2.merge_two_partial_indexes('sample_indexes\\partial_index_0.jsonl',
+                                                'sample_indexes\\partial_index_1.jsonl')
+
+        self.assertEqual(True, os.path.exists('sample_indexes\\partial_index_0-1.jsonl'))
+        with (open('sample_indexes\\partial_index_0.jsonl', 'r') as file0,
+              open('sample_indexes\\partial_index_1.jsonl', 'r') as file1,
+              open('sample_indexes\\partial_index_0-1.jsonl', 'r') as file01):
+            line0 = file0.readline()
+            line1 = file1.readline()
+            line01 = file01.readline()
+            self.assertNotEqual(line0, line1)
+            self.assertNotEqual(line0, line01)
+            self.assertNotEqual(line1, line01)
 
 
 if __name__ == '__main__':

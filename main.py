@@ -24,10 +24,12 @@ def main():
     indexer = Indexer(analytics_obj, storage_obj)
 
     doc_iter = tokenize_dataset(data_dir)
+    print('Finished tokenization!')
     indexer.process_full_document_iterator(doc_iter)
+    print('Finished indexing!')
 
     try:
-        indexer.finalize(statistics_path)
+        indexer.finalize()
     except (IndexError, OSError) as err:
         print("Warning during finalize (no index files or merge issue): %s" % err)
 
@@ -39,7 +41,7 @@ def main():
         analytics_obj.calculate_index_size_kb(final_path)
 
     analytics_obj.write_report_txt(report_path)
-    print("Done. Statistics: %s  Report: %s" % (statistics_path, report_path))
+    print("Done. Report: %s" % (report_path))
 
 
 if __name__ == "__main__":
