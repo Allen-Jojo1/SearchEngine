@@ -189,11 +189,16 @@ class Storage:
                         file2 = file_path
 
                     if file1 and file2:
+                        print(f'Merging files: {file1} and {file2}')
                         self._partial_index_files.remove(file1)
                         self._partial_index_files.remove(file2)
                         self._partial_index_files.append(self.merge_two_partial_indexes(file1, file2))
                         file1 = None
                         file2 = None
+
+                # Reset state after current iteration ends
+                file1 = None
+                file2 = None
 
             last_file_path = self._partial_index_files[0]
             with open(last_file_path, "r", encoding="utf-8") as last_file:

@@ -53,6 +53,17 @@ class MyTestCase(unittest.TestCase):
             self.assertNotEqual(line0, line01)
             self.assertNotEqual(line1, line01)
 
+    def test_merge_allpartial_indexes_work(self):
+        self.storage2._partial_index_files = ['sample_indexes\\partial_index_0.jsonl',
+                                              'sample_indexes\\partial_index_1.jsonl',
+                                              'sample_indexes\\partial_index_2.jsonl',
+                                              'sample_indexes\\partial_index_3.jsonl',
+                                              'sample_indexes\\partial_index_4.jsonl',
+                                              'sample_indexes\\partial_index_5.jsonl',
+                                              ]
+        self.storage2.merge_all_partial_indexes()
+
+
 
 if __name__ == '__main__':
     unittest.main()
