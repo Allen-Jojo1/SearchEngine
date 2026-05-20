@@ -39,10 +39,10 @@ class Indexer:
         self._storage_obj.merge_all_partial_indexes()
 
     # Added: insert or merge one posting per (token, doc_id).
-    def _upsert_posting(self, token, doc_id, freq):
+    def _upsert_posting(self, token, doc_id, freq, tfidf_score):
         lst = self._inverted_index.get(token)
         row = {"doc_id": doc_id, "frequency": freq,
-               "tfidf_score": 0.0  # "for MS1, add only the term frequency"
+               "tfidf_score": tfidf_score
                }
         if lst is None:
             self._inverted_index[token] = [row]
@@ -52,7 +52,7 @@ class Indexer:
                 lst[i] = {
                     "doc_id": doc_id,
                     "frequency": old["frequency"] + freq,
-                    "tfidf_score": old.get("tfidf_score", 0.0),    # "for MS1, add only the term frequency"
+                    "tfidf_score": old.get("tfidf_score", 0.0) + tfidf_score,
                 }
                 return
         lst.append(row)
@@ -69,7 +69,7 @@ class Indexer:
             frequency, tfidf_score = score
             if frequency <= 0:
                 continue
-            self._upsert_posting(token, doc_id, frequency)
+            self._upsert_posting(token, doc_id, frequency, tfidf_score)
 
         self._storage_obj.flush_if_threshold_reached(self._inverted_index)
 
