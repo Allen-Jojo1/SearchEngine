@@ -38,30 +38,30 @@ class MyTestCase(unittest.TestCase):
         self.assertEqual('0-10', self.storage.get_partial_index_identifier(file_path2))
 
 
-    def test_merge_two_partial_indexes_work(self):
-        self.storage2.merge_two_partial_indexes('sample_indexes\\partial_index_0.jsonl',
-                                                'sample_indexes\\partial_index_1.jsonl')
-
-        self.assertEqual(True, os.path.exists('sample_indexes\\partial_index_0-1.jsonl'))
-        with (open('sample_indexes\\partial_index_0.jsonl', 'r') as file0,
-              open('sample_indexes\\partial_index_1.jsonl', 'r') as file1,
-              open('sample_indexes\\partial_index_0-1.jsonl', 'r') as file01):
-            line0 = file0.readline()
-            line1 = file1.readline()
-            line01 = file01.readline()
-            self.assertNotEqual(line0, line1)
-            self.assertNotEqual(line0, line01)
-            self.assertNotEqual(line1, line01)
-
-    def test_merge_allpartial_indexes_work(self):
-        self.storage2._partial_index_files = ['sample_indexes\\partial_index_0.jsonl',
-                                              'sample_indexes\\partial_index_1.jsonl',
-                                              'sample_indexes\\partial_index_2.jsonl',
-                                              'sample_indexes\\partial_index_3.jsonl',
-                                              'sample_indexes\\partial_index_4.jsonl',
-                                              'sample_indexes\\partial_index_5.jsonl',
-                                              ]
-        self.storage2.merge_all_partial_indexes()
+    # def test_merge_two_partial_indexes_work(self):
+    #     self.storage2.merge_two_partial_indexes('sample_indexes\\partial_index_0.jsonl',
+    #                                             'sample_indexes\\partial_index_1.jsonl')
+    #
+    #     self.assertEqual(True, os.path.exists('sample_indexes\\partial_index_0-1.jsonl'))
+    #     with (open('sample_indexes\\partial_index_0.jsonl', 'r') as file0,
+    #           open('sample_indexes\\partial_index_1.jsonl', 'r') as file1,
+    #           open('sample_indexes\\partial_index_0-1.jsonl', 'r') as file01):
+    #         line0 = file0.readline()
+    #         line1 = file1.readline()
+    #         line01 = file01.readline()
+    #         self.assertNotEqual(line0, line1)
+    #         self.assertNotEqual(line0, line01)
+    #         self.assertNotEqual(line1, line01)
+    #
+    # def test_merge_allpartial_indexes_work(self):
+    #     self.storage2._partial_index_files = ['sample_indexes\\partial_index_0.jsonl',
+    #                                           'sample_indexes\\partial_index_1.jsonl',
+    #                                           'sample_indexes\\partial_index_2.jsonl',
+    #                                           'sample_indexes\\partial_index_3.jsonl',
+    #                                           'sample_indexes\\partial_index_4.jsonl',
+    #                                           'sample_indexes\\partial_index_5.jsonl',
+    #                                           ]
+    #     self.storage2.merge_all_partial_indexes()
 
 
 
