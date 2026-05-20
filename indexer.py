@@ -42,7 +42,7 @@ class Indexer:
     def _upsert_posting(self, token, doc_id, freq):
         lst = self._inverted_index.get(token)
         row = {"doc_id": doc_id, "frequency": freq,
-               #"tfidf_score": 0.0  # "for MS1, add only the term frequency"
+               "tfidf_score": 0.0  # "for MS1, add only the term frequency"
                }
         if lst is None:
             self._inverted_index[token] = [row]
@@ -52,7 +52,7 @@ class Indexer:
                 lst[i] = {
                     "doc_id": doc_id,
                     "frequency": old["frequency"] + freq,
-                    #"tfidf_score": old.get("tfidf_score", 0.0),    # "for MS1, add only the term frequency"
+                    "tfidf_score": old.get("tfidf_score", 0.0),    # "for MS1, add only the term frequency"
                 }
                 return
         lst.append(row)
@@ -66,11 +66,10 @@ class Indexer:
 
         # Changed: Build inverted index postings from the score dict and maybe flush.
         for token, score in token_score_dict.items():
-            # score = [frequency, tfidf_score]
-            freq = score[0]
-            if freq <= 0:
+            frequency, tfidf_score = score
+            if frequency <= 0:
                 continue
-            self._upsert_posting(token, doc_id, freq)
+            self._upsert_posting(token, doc_id, frequency)
 
         self._storage_obj.flush_if_threshold_reached(self._inverted_index)
 
