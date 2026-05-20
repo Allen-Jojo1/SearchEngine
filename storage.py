@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 
 class Storage:
     def __init__(self, postings_size_threshold: int,
@@ -210,6 +211,14 @@ class Storage:
                     final_file.write(json.dumps(entry) + "\n")
 
         return final_path
+
+    def delete_all_partial_index_files(self) -> None:
+        partial_index_folder = Path(self._index_dir)
+        for file in partial_index_folder.iterdir():
+            if file.is_file() and file.name.startswith('partial_index'):
+                file.unlink()
+                print(f'Removed partial index: {file.name}')
+
 
     # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
     def write_alphabet_index(self, final_index_path: str) -> str:

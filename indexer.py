@@ -38,6 +38,7 @@ class Indexer:
         self._storage_obj.flush_inverted_to_disk(self._inverted_index)
 
         final_path = self._storage_obj.merge_all_partial_indexes()
+        self._storage_obj.delete_all_partial_index_files()
 
         self._storage_obj.write_alphabet_index(final_path)
 

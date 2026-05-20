@@ -19,9 +19,9 @@ class MyTestCase(unittest.TestCase):
         result4 = self.search_engine.search(query4)
 
         self.assertGreater(len(result1), 0)
-        self.assertGreater(3, 0)
-        self.assertGreater(3, 0)
-        self.assertGreater(3, 0)
+        self.assertGreater(len(result2), 0)
+        self.assertGreater(len(result3), 0)
+        self.assertGreater(len(result4), 0)
 
 
 
