@@ -211,6 +211,48 @@ class Storage:
 
         return final_path
 
+    # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
+    def write_alphabet_index(self, final_index_path: str) -> str:
+        alphabet_offsets = {letter: None for letter in "abcdefghijklmnopqrstuvwxyz"}
+
+        with open(final_index_path, "rb") as final_file:
+            while True:
+                byte_offset = final_file.tell()
+                line = final_file.readline()
+                if not line:
+                    break
+
+                token = json.loads(line.decode("utf-8")).get("token", "")
+                if token:
+                    first_char = token[0].lower()
+                    if "a" <= first_char <= "z" and alphabet_offsets[first_char] is None:
+                        alphabet_offsets[first_char] = byte_offset
+
+        last_offset = 0
+        for letter in "abcdefghijklmnopqrstuvwxyz":
+            if alphabet_offsets[letter] is None:
+                alphabet_offsets[letter] = last_offset
+            else:
+                last_offset = alphabet_offsets[letter]
+
+        alphabet_index_path = os.path.join(self._index_dir, "alphabet_index.json")
+        with open(alphabet_index_path, "w", encoding="utf-8") as file:
+            json.dump(alphabet_offsets, file)
+
+        return alphabet_index_path
+
+    # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
+    def write_doc_id_to_url(self, doc_id_to_url_dict: dict) -> str:
+        urls_by_doc_id = [None] * len(doc_id_to_url_dict)
+        for doc_id, url in doc_id_to_url_dict.items():
+            urls_by_doc_id[doc_id] = url
+
+        file_path = os.path.join(self._index_dir, "doc_id_to_url.json")
+        with open(file_path, "w", encoding="utf-8") as file:
+            json.dump(urls_by_doc_id, file)
+
+        return file_path
+
     def get_index_size_kb(self, file_path: str) -> float:
         # Returns the size of the index file on disk in KB.
 
