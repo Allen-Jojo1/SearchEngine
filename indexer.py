@@ -41,11 +41,9 @@ class Indexer:
 
         self._storage_obj.write_alphabet_index(final_path)
 
-        self._save_doc_id_to_url()
+        # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
+        self._storage_obj.write_doc_id_to_url(self._doc_id_to_url_dict)
 
-    # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
-    def _save_doc_id_to_url(self) -> str:
-        return self._storage_obj.write_doc_id_to_url(self._doc_id_to_url_dict)
 
     # Added: insert or merge one posting per (token, doc_id).
     def _upsert_posting(self, token, doc_id, freq, tfidf_score):
