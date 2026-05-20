@@ -1,4 +1,5 @@
-# main.py
+# indexer_main.py
+# Constructs the index on start
 
 import os
 
@@ -6,8 +7,6 @@ import analytics
 from indexer import Indexer
 from storage import Storage
 from tokenizer import tokenize_dataset
-
-
 
 def main():
     data_dir = 'dataset'
