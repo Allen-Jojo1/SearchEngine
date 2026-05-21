@@ -1,2 +1,243 @@
 # search_engine.py
 # Contains the SearchEngine class required for search_main.py
+
+import json
+import math
+import os
+import re
+
+from nltk.stem import PorterStemmer
+
+
+class SearchEngine:
+    def __init__(self, index_path: str, url_map_path: str, alphabet_index_path: str):
+        # final_index.jsonl stores tokens and their postings
+        self.index_path = index_path
+
+        # doc_id_to_url.json stores URLs by doc_id
+        # In our storage.py, this is saved as a list
+        self.url_map_path = url_map_path
+
+        # alphabet_index.json stores byte offsets for each starting letter
+        self.alphabet_index_path = alphabet_index_path
+
+        self.stemmer = PorterStemmer()
+
+        # Load doc_id -> URL list
+        self.urls_by_doc_id = self._load_url_map()
+
+        # Total number of documents, used for IDF calculation
+        self.total_docs = len(self.urls_by_doc_id)
+
+        # Load alphabet offsets for faster lookup
+        self.alphabet_offsets = self._load_alphabet_index()
+
+    def _load_url_map(self):
+        # Loads doc_id_to_url.json
+        # This file is a list where urls_by_doc_id[doc_id] gives the URL
+        with open(self.url_map_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    def _load_alphabet_index(self):
+        # Loads alphabet_index.json if it exists
+        # If it does not exist, we return an empty dictionary and search from the start
+        if not os.path.isfile(self.alphabet_index_path):
+            return {}
+
+        with open(self.alphabet_index_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    def _tokenize_query(self, query: str):
+        # Find all alphanumeric sequences and lowercase them
+        raw_tokens = re.findall(r"[A-Za-z0-9]+", query.lower())
+
+        # Stem each query token so it matches the index
+        stemmed_tokens = []
+
+        for token in raw_tokens:
+            stemmed_tokens.append(self.stemmer.stem(token))
+
+        return stemmed_tokens
+
+    def _get_start_offset(self, token: str) -> int:
+        # Uses alphabet_index.json to decide where to start reading final_index.jsonl
+        # If token starts with a-z, start at that letter's byte offset
+        # If not, start from the beginning
+
+        if not token:
+            return 0
+
+        first_char = token[0].lower()
+
+        if "a" <= first_char <= "z":
+            return int(self.alphabet_offsets.get(first_char, 0))
+
+        return 0
+
+    def _find_postings_for_token(self, target_token: str):
+        # Finds the posting list for one token
+        # A posting list tells us which docs contain the token
+
+        start_offset = self._get_start_offset(target_token)
+
+        with open(self.index_path, "rb") as file:
+            file.seek(start_offset)
+
+            while True:
+                line = file.readline()
+
+                if not line:
+                    break
+
+                try:
+                    entry = json.loads(line.decode("utf-8"))
+                except json.JSONDecodeError:
+                    continue
+
+                # Skip malformed lines.
+                if not isinstance(entry, dict):
+                    continue
+
+                if "token" not in entry or "postings" not in entry:
+                    continue
+
+                current_token = entry["token"]
+
+                # Found the target token.
+                if current_token == target_token:
+                    return entry["postings"]
+
+                # Since final_index.jsonl is sorted alphabetically,
+                # if we passed the target token, we can stop looking
+                if current_token > target_token:
+                    break
+
+        return []
+
+    def _postings_to_doc_dict(self, postings):
+        # Converts postings list into:
+        # doc_id -> {"frequency": frequency, "importance": importance_score}
+        #
+        # frequency is used for TF.
+
+        doc_dict = {}
+
+        for posting in postings:
+            doc_id = int(posting["doc_id"])
+            frequency = int(posting.get("frequency", 0))
+
+            # If tfidf_score exists, use it as an importance boost
+            # If not, fall back to frequency
+            importance = float(posting.get("tfidf_score", frequency))
+
+            if doc_id not in doc_dict:
+                doc_dict[doc_id] = {
+                    "frequency": 0,
+                    "importance": 0.0
+                }
+
+            doc_dict[doc_id]["frequency"] += frequency
+            doc_dict[doc_id]["importance"] += importance
+
+        return doc_dict
+
+    def _doc_id_to_url(self, doc_id: int):
+        # Converts doc_id into URL using the URL list
+      
+        if doc_id < 0 or doc_id >= len(self.urls_by_doc_id):
+            return None
+
+        return self.urls_by_doc_id[doc_id]
+
+    def search_with_scores(self, query: str, top_k: int = 5):
+        # Main retrieval function.
+        # Returns a list of:
+        #   [(url, score), ...]
+        #   every query token must appear in the document
+
+        query_tokens = self._tokenize_query(query)
+
+        if not query_tokens:
+            return []
+
+        # Remove duplicate query tokens while keeping order
+        unique_query_tokens = []
+        seen_tokens = set()
+
+        for token in query_tokens:
+            if token not in seen_tokens:
+                unique_query_tokens.append(token)
+                seen_tokens.add(token)
+
+        posting_dicts = []
+
+        for token in unique_query_tokens:
+            postings = self._find_postings_for_token(token)
+
+            # If any query term is missing, no document can match
+            if not postings:
+                return []
+
+            doc_dict = self._postings_to_doc_dict(postings)
+            posting_dicts.append((token, doc_dict))
+
+        # Start with docs that contain the first query token
+        common_doc_ids = set(posting_dicts[0][1].keys())
+
+        # Keep only docs that contain every query token
+        for token, doc_dict in posting_dicts[1:]:
+            common_doc_ids = common_doc_ids.intersection(doc_dict.keys())
+
+        if not common_doc_ids:
+            return []
+
+        scored_results = []
+
+        for doc_id in common_doc_ids:
+            score = 0.0
+
+            for token, doc_dict in posting_dicts:
+                values = doc_dict.get(doc_id)
+
+                if values is None:
+                    continue
+
+                tf = values["frequency"]
+                importance = values["importance"]
+
+                # df = number of docs containing this token
+                df = len(doc_dict)
+
+                if df == 0:
+                    continue
+
+                # TF-IDF formula
+                idf = math.log(self.total_docs / df)
+
+                # Main score is TF-IDF
+                # Small extra boost rewards title/header/bold emphasis
+                score += (tf * idf) + (0.1 * importance)
+
+            url = self._doc_id_to_url(doc_id)
+
+            if url:
+                scored_results.append((url, score))
+
+        # Sort by highest score
+        # If scores tie, sort alphabetically by URL
+        scored_results.sort(key=lambda result: (-result[1], result[0]))
+
+        return scored_results[:top_k]
+
+    def search(self, query: str, top_k: int = 5):
+        # search_main.py expects this function to return only URLs
+        # So we call search_with_scores and remove the scores
+
+        scored_results = self.search_with_scores(query, top_k)
+
+        urls = []
+
+        for url, score in scored_results:
+            urls.append(url)
+
+        return urls
