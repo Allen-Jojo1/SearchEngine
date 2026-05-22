@@ -215,7 +215,8 @@ class Storage:
     def delete_all_partial_index_files(self) -> None:
         partial_index_folder = Path(self._index_dir)
         for file in partial_index_folder.iterdir():
-            if file.is_file() and file.name.startswith('partial_index'):
+            if file.is_file() and (file.name.startswith('partial_index')
+                                   or file.name.startswith('merged_index')):
                 file.unlink()
                 print(f'Removed partial index: {file.name}')
 

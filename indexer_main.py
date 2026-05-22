@@ -8,11 +8,11 @@ from indexer import Indexer
 from storage import Storage
 from tokenizer import tokenize_dataset
 
+
 def main():
     data_dir = 'dataset'
     index_dir = 'partial_indexes'
-    postings_threshold = 10000
-    statistics_path = 'statistics.txt'
+    postings_threshold = 1000000
     report_path = 'report.txt'
 
     if not os.path.isdir(data_dir):
@@ -40,7 +40,7 @@ def main():
         analytics_obj.calculate_index_size_kb(final_path)
 
     analytics_obj.write_report_txt(report_path)
-    print("Done. Report: %s" % (report_path))
+    print("Done. Report: %s" % report_path)
 
 
 if __name__ == "__main__":

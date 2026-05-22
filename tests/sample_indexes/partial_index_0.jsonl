@@ -1,0 +1,2 @@
+{"token": "my", "postings": [{"doc_id": 0, "frequency": 10}]}
+{"token": "token", "postings": [{"doc_id": 0, "frequency": 5}]}

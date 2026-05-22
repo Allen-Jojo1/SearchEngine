@@ -1,6 +1,6 @@
 # For IntelliJ Idea
 .idea
 dataset/
-partial_indexes/
+./partial_indexes/
 __pycache__/
 
