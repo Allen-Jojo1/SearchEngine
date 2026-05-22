@@ -4,7 +4,9 @@ from search_engine import *
 
 class MyTestCase(unittest.TestCase):
     def setUp(self):
-        self.search_engine = SearchEngine()
+        self.search_engine = SearchEngine('partial_indexes\\final_index.jsonl',
+                                          'partial_indexes\\doc_id_to_url.json',
+                                          'partial_indexes\\alphabet_index.json')
 
     def test_search_engine_returns_results_on_search(self):
         query1 = 'cristina lopes'

@@ -149,7 +149,7 @@ class SearchEngine:
 
         return self.urls_by_doc_id[doc_id]
 
-    def search_with_scores(self, query: str, top_k: int = 5):
+    def search_with_scores(self, query: str, top_k: int = 5) -> list[str]:
         # Main retrieval function.
         # Returns a list of:
         #   [(url, score), ...]
