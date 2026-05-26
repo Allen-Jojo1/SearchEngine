@@ -6,6 +6,7 @@
 
 import os
 from search_engine import SearchEngine
+import time
 
 
 def main():
@@ -30,9 +31,11 @@ def main():
             print("Please enter a query.")
             continue
 
+        start_time = time.perf_counter()
         results = search_engine.search(query, top_k=5)
+        end_time = time.perf_counter()
 
-        print("\nTop 5 results:")
+        print(f"\nTop 5 results ({int((end_time - start_time) * 1000)} ms):")
 
         if not results:
             print("No results found.")
