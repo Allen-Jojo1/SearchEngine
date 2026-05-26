@@ -174,7 +174,10 @@ class SearchEngine:
         posting_dicts = []
 
         for token in unique_query_tokens:
+            posting_find_start = time.perf_counter()
             postings = self._find_postings_for_token(token)
+            posting_find_end = time.perf_counter()
+            print(f'{token} - Finding postings: {int((posting_find_end - posting_find_start) * 1000)}')
 
             # If any query term is missing, no document can match
             if not postings:
