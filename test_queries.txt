@@ -1,11 +1,11 @@
 ## Testing response time
 # Non-existent queries (not perfect matches when boolean-ANDed)
-cristina lopes cs121 machine learning class         # 4936 ms
-super duper long query that has no match            # 9376 ms
+cristina lopes cs121 machine learning class         # 1608 ms
+super duper long query that has no match            # 1810 ms
 
 # Popular-term queries
-computer science uci python                         # 3847 ms
-computer science                                    # 2359 ms
-social science                                      # 3471 ms
+computer science uci python                         # 1162 ms
+computer science                                    # 523 ms
+social science                                      # 492 ms
 
 ## Testing ranking performance

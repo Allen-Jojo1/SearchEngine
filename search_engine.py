@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import time
 
 from nltk.stem import PorterStemmer
 
@@ -154,7 +155,6 @@ class SearchEngine:
         # Returns a list of:
         #   [(url, score), ...]
         #   every query token must appear in the document
-
         query_tokens = self._tokenize_query(query)
 
         if not query_tokens:
@@ -168,6 +168,8 @@ class SearchEngine:
             if token not in seen_tokens:
                 unique_query_tokens.append(token)
                 seen_tokens.add(token)
+
+        posting_start = time.perf_counter()
 
         posting_dicts = []
 
@@ -190,6 +192,9 @@ class SearchEngine:
 
         if not common_doc_ids:
             return []
+
+        posting_end = time.perf_counter()
+        print(f'Finding postings: {int((posting_end - posting_start) * 1000)} ms')
 
         scored_results = []
 
@@ -223,9 +228,14 @@ class SearchEngine:
             if url:
                 scored_results.append((url, score))
 
+        scoring_end = time.perf_counter()
+        print(f'Scoring results: {int((scoring_end - posting_end) * 1000)} ms')
+
         # Sort by highest score
         # If scores tie, sort alphabetically by URL
         scored_results.sort(key=lambda result: (-result[1], result[0]))
+        sorting_end = time.perf_counter()
+        print(f'Sorting all results: {int((sorting_end - scoring_end) * 1000)} ms')
 
         return scored_results[:top_k]
 
@@ -235,9 +245,4 @@ class SearchEngine:
 
         scored_results = self.search_with_scores(query, top_k)
 
-        urls = []
-
-        for url, score in scored_results:
-            urls.append(url)
-
-        return urls
+        return [url for url, score in scored_results]
