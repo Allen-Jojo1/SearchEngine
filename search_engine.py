@@ -186,12 +186,27 @@ class SearchEngine:
             doc_dict = self._postings_to_doc_dict(postings)
             posting_dicts.append((token, doc_dict))
 
-        # Start with docs that contain the first query token
-        common_doc_ids = set(posting_dicts[0][1].keys())
+        # Start with doc that is shortest
+        shortest_index = 0
+        shortest_posting = len(posting_dicts[0][1])
+        for i, posting in enumerate(posting_dicts):
+            if len(posting[1]) < shortest_posting:
+                shortest_posting = len(posting[1])
+                shortest_index = i
+
+        common_doc_ids = set(posting_dicts[shortest_index][1].keys())
 
         # Keep only docs that contain every query token
-        for token, doc_dict in posting_dicts[1:]:
+        index = 0
+        for token, doc_dict in posting_dicts:
+            if index == shortest_index:
+                # Avoid the posting we started with
+                continue
+            elif len(common_doc_ids) == 0:
+                # If the intersection is 0 at any time, break and return []
+                break
             common_doc_ids = common_doc_ids.intersection(doc_dict.keys())
+            index += 1
 
         if not common_doc_ids:
             return []
