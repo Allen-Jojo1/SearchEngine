@@ -69,9 +69,17 @@ class SearchEngine:
             return 0
 
         first_char = token[0].lower()
+        if len(token) > 1:
+            second_char = token[1].lower()
+        else:
+            second_char = ''
 
         if "a" <= first_char <= "z":
-            return int(self.alphabet_offsets.get(first_char, 0))
+            if second_char == '' or "a" <= second_char <= "z":
+                return int(self.alphabet_offsets.get(first_char + second_char, 0))
+            else:
+                # This branch is needed for queries like "a2", where second_char is invalid
+                return int(self.alphabet_offsets.get(first_char, 0))
 
         return 0
 

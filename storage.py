@@ -4,10 +4,11 @@ import json
 import os
 from pathlib import Path
 
+
 class Storage:
     def __init__(self, postings_size_threshold: int,
                  index_dir: str):
-        self._postings_size_threshold = postings_size_threshold     # Amount of postings before writing required
+        self._postings_size_threshold = postings_size_threshold  # Amount of postings before writing required
         self._index_dir = index_dir
         self._partial_index_count = 0
         self._merge_count = 0
@@ -83,7 +84,6 @@ class Storage:
 
         return filename[start_index:end_index + 1]
 
-
     def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
         assert entry1['token'] == entry2['token']
         postings1 = iter(entry1['postings'])
@@ -133,8 +133,8 @@ class Storage:
             f"merged_index_{self._merge_count}.jsonl"
         )
         self._merge_count += 1
-        line1 = None    # for file1's current line
-        line2 = None    # for file2's current line
+        line1 = None  # for file1's current line
+        line2 = None  # for file2's current line
         with (open(merged_path, 'w', encoding='utf-8') as merged_file,
               open(file_path1, 'r', encoding='utf-8') as file1,
               open(file_path2, 'r', encoding='utf-8') as file2):
@@ -174,7 +174,6 @@ class Storage:
                     line2 = None
 
         return merged_path
-
 
     def merge_all_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
         # Merges all partial index files into one final index file.
@@ -220,10 +219,16 @@ class Storage:
                 file.unlink()
                 print(f'Removed partial index: {file.name}')
 
-
     # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
     def write_alphabet_index(self, final_index_path: str) -> str:
-        alphabet_offsets = {letter: None for letter in "abcdefghijklmnopqrstuvwxyz"}
+        # Updated to handle multi-letters like "ab ac ad", with regular letters "a b c d" still existing for
+        #   number or special characters
+        alphabet = "abcdefghijklmnopqrstuvwxyz"
+        alphabet_offsets = {letter: None for letter in alphabet}
+        for letter in alphabet:
+            for letter2 in alphabet:
+                # Crafts the aa, ab, ac..., az, ba... combinations
+                alphabet_offsets[letter + letter2] = None
 
         with open(final_index_path, "rb") as final_file:
             while True:
@@ -235,15 +240,31 @@ class Storage:
                 token = json.loads(line.decode("utf-8")).get("token", "")
                 if token:
                     first_char = token[0].lower()
-                    if "a" <= first_char <= "z" and alphabet_offsets[first_char] is None:
+                    if first_char < "a" or first_char > "z":
+                        continue
+
+                    if alphabet_offsets[first_char] is None:
                         alphabet_offsets[first_char] = byte_offset
 
+                    if len(token) > 1:
+                        second_char = token[1].lower()
+                        if ("a" <= second_char <= "z"
+                                and alphabet_offsets[first_char + second_char] is None):
+                            alphabet_offsets[first_char + second_char] = byte_offset
+
+        # Correct missing values to its previous neighbor value
         last_offset = 0
-        for letter in "abcdefghijklmnopqrstuvwxyz":
+        for letter in alphabet:
             if alphabet_offsets[letter] is None:
                 alphabet_offsets[letter] = last_offset
             else:
                 last_offset = alphabet_offsets[letter]
+
+            for letter2 in alphabet:
+                if alphabet_offsets[letter + letter2] is None:
+                    alphabet_offsets[letter + letter2] = last_offset
+                else:
+                    last_offset = alphabet_offsets[letter + letter2]
 
         alphabet_index_path = os.path.join(self._index_dir, "alphabet_index.json")
         with open(alphabet_index_path, "w", encoding="utf-8") as file:
@@ -267,8 +288,8 @@ class Storage:
         # Returns the size of the index file on disk in KB.
 
         size_bytes = os.path.getsize(file_path)
-        return size_bytes / 1024 #converting to kil byte
-    
+        return size_bytes / 1024  #converting to kil byte
+
     def get_unique_token_count(self, file_path: str) -> int:
         # Counts unique tokens in a JSONL index file.
 
