@@ -162,7 +162,8 @@ class SearchEngine:
         # Main retrieval function.
         # Returns a list of:
         #   [(url, score), ...]
-        #   every query token must appear in the document
+        # Tier 1: tries boolean AND (all terms must appear)
+        # Tier 2: if fewer than top_k results, falls back to ranked union (partial matches allowed)
         query_tokens = self._tokenize_query(query)
 
         if not query_tokens:
@@ -187,45 +188,63 @@ class SearchEngine:
             posting_find_end = time.perf_counter()
             print(f'{token} - Finding postings: {int((posting_find_end - posting_find_start) * 1000)}')
 
-            # If any query term is missing, no document can match
             if not postings:
-                return []
+                # Token missing from index entirely — skip it for ranked union,
+                # but note we can't do a full AND anymore
+                continue
 
             doc_dict = self._postings_to_doc_dict(postings)
             posting_dicts.append((token, doc_dict))
 
-        # Start with doc that is shortest
-        shortest_index = 0
-        shortest_posting = len(posting_dicts[0][1])
-        for i, posting in enumerate(posting_dicts):
-            if len(posting[1]) < shortest_posting:
-                shortest_posting = len(posting[1])
-                shortest_index = i
-
-        common_doc_ids = set(posting_dicts[shortest_index][1].keys())
-
-        # Keep only docs that contain every query token
-        index = 0
-        for token, doc_dict in posting_dicts:
-            if index == shortest_index:
-                # Avoid the posting we started with
-                continue
-            elif len(common_doc_ids) == 0:
-                # If the intersection is 0 at any time, break and return []
-                break
-            common_doc_ids = common_doc_ids.intersection(doc_dict.keys())
-            index += 1
-
-        if not common_doc_ids:
+        if not posting_dicts:
             return []
 
         posting_end = time.perf_counter()
         print(f'Finding postings: {int((posting_end - posting_start) * 1000)} ms')
 
+        # --- Tier 1: Boolean AND intersection ---
+        shortest_index = 0
+        shortest_posting = len(posting_dicts[0][1])
+        for i, (token, doc_dict) in enumerate(posting_dicts):
+            if len(doc_dict) < shortest_posting:
+                shortest_posting = len(doc_dict)
+                shortest_index = i
+
+        common_doc_ids = set(posting_dicts[shortest_index][1].keys())
+        for i, (token, doc_dict) in enumerate(posting_dicts):
+            if i == shortest_index:
+                continue
+            common_doc_ids = common_doc_ids.intersection(doc_dict.keys())
+            if not common_doc_ids:
+                break
+
+        # --- Tier 2: Ranked union fallback if AND yields fewer than top_k results ---
+        if len(common_doc_ids) < top_k:
+            all_doc_ids = set()
+            for token, doc_dict in posting_dicts:
+                all_doc_ids.update(doc_dict.keys())
+
+            # Cap fallback candidates to avoid scoring too many docs on common words.
+            MAX_FALLBACK_DOCS = 10000
+            if len(all_doc_ids) > MAX_FALLBACK_DOCS:
+                all_doc_ids = set()
+                sorted_by_rarity = sorted(posting_dicts, key=lambda x: len(x[1]))
+                for token, doc_dict in sorted_by_rarity:
+                    all_doc_ids.update(doc_dict.keys())
+                    if len(all_doc_ids) >= MAX_FALLBACK_DOCS:
+                        break
+
+            candidate_doc_ids = all_doc_ids
+            using_fallback = True
+        else:
+            candidate_doc_ids = common_doc_ids
+            using_fallback = False
+
         scored_results = []
 
-        for doc_id in common_doc_ids:
+        for doc_id in candidate_doc_ids:
             score = 0.0
+            terms_matched = 0
 
             for token, doc_dict in posting_dicts:
                 values = doc_dict.get(doc_id)
@@ -233,6 +252,7 @@ class SearchEngine:
                 if values is None:
                     continue
 
+                terms_matched += 1
                 tf = values["frequency"]
                 importance = values["importance"]
 
@@ -248,6 +268,12 @@ class SearchEngine:
                 # Main score is TF-IDF
                 # Small extra boost rewards title/header/bold emphasis
                 score += (tf * idf) + (0.1 * importance)
+
+            # In fallback mode, penalize documents that are missing query terms
+            # so full-match docs still outrank partial-match docs
+            if using_fallback:
+                coverage = terms_matched / len(posting_dicts)
+                score *= coverage
 
             url = self._doc_id_to_url(doc_id)
 
