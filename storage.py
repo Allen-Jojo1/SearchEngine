@@ -1,6 +1,7 @@
 # storage.py
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -301,6 +302,35 @@ class Storage:
             json.dump(urls_by_doc_id, file)
 
         return file_path
+
+    def write_doc_norms(self, final_index_path: str, total_docs: int) -> str:
+        # Scan the final index once to compute each document's L2 norm.
+        # norm(d) = sqrt( sum over all terms t in d of (weighted_tf(t,d) * idf(t))^2 )
+        # where weighted_tf = tf + 0.1 * emphasis_weight, matching the dot-product formula in search.
+        doc_sq_sums = {}
+
+        with open(final_index_path, "r", encoding="utf-8") as f:
+            for line in f:
+                entry = json.loads(line)
+                postings = entry.get("postings", [])
+                df = len(postings)
+                if df == 0 or total_docs == 0:
+                    continue
+                idf = math.log(total_docs / df)
+                for posting in postings:
+                    doc_id = posting["doc_id"]
+                    tf = posting.get("frequency", 0)
+                    importance = float(posting.get("tfidf_score", tf))
+                    component = (tf + 0.1 * importance) * idf
+                    doc_sq_sums[doc_id] = doc_sq_sums.get(doc_id, 0.0) + component * component
+
+        doc_norms = {str(doc_id): math.sqrt(sq) for doc_id, sq in doc_sq_sums.items()}
+
+        norms_path = os.path.join(self._index_dir, "doc_norms.json")
+        with open(norms_path, "w", encoding="utf-8") as f:
+            json.dump(doc_norms, f)
+
+        return norms_path
 
     def get_index_size_kb(self, file_path: str) -> float:
         # Returns the size of the index file on disk in KB.

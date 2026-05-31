@@ -33,11 +33,23 @@ class SearchEngine:
         # Load alphabet offsets for faster lookup
         self.alphabet_offsets = self._load_alphabet_index()
 
+        # Load per-document L2 norms for cosine similarity
+        self.doc_norms = self._load_doc_norms()
+
     def _load_url_map(self):
         # Loads doc_id_to_url.json
         # This file is a list where urls_by_doc_id[doc_id] gives the URL
         with open(self.url_map_path, "r", encoding="utf-8") as file:
             return json.load(file)
+
+    def _load_doc_norms(self):
+        norms_path = os.path.join(os.path.dirname(self.index_path), "doc_norms.json")
+        if not os.path.isfile(norms_path):
+            print("Warning: doc_norms.json not found — rebuild the index to enable cosine similarity.")
+            return {}
+        with open(norms_path, "r", encoding="utf-8") as file:
+            raw = json.load(file)
+        return {int(k): v for k, v in raw.items()}
 
     def _load_alphabet_index(self):
         # Loads alphabet_index.json if it exists
@@ -241,10 +253,19 @@ class SearchEngine:
             candidate_doc_ids = common_doc_ids
             using_fallback = False
 
+        # Pre-compute IDF for each query token (df = number of docs containing it)
+        idf_by_token = {}
+        for token, doc_dict in posting_dicts:
+            df = len(doc_dict)
+            idf_by_token[token] = math.log(self.total_docs / df) if df > 0 else 0.0
+
+        # Query L2 norm: sqrt( sum(idf^2) ) over unique query terms
+        query_norm = math.sqrt(sum(idf ** 2 for idf in idf_by_token.values()))
+
         scored_results = []
 
         for doc_id in candidate_doc_ids:
-            score = 0.0
+            dot_product = 0.0
             terms_matched = 0
 
             for token, doc_dict in posting_dicts:
@@ -256,19 +277,18 @@ class SearchEngine:
                 terms_matched += 1
                 tf = values["frequency"]
                 importance = values["importance"]
+                idf = idf_by_token[token]
 
-                # df = number of docs containing this token
-                df = len(doc_dict)
+                # Document vector component: (weighted_tf) * idf
+                # Dot product contribution: query_component(idf) * doc_component(weighted_tf * idf)
+                weighted_tf = tf + 0.1 * importance
+                dot_product += weighted_tf * (idf ** 2)
 
-                if df == 0:
-                    continue
+            # Document L2 norm (pre-computed over all terms in the doc at index time)
+            doc_norm = self.doc_norms.get(doc_id, 1.0)
 
-                # TF-IDF formula
-                idf = math.log(self.total_docs / df)
-
-                # Main score is TF-IDF
-                # Small extra boost rewards title/header/bold emphasis
-                score += (tf * idf) + (0.1 * importance)
+            denominator = query_norm * doc_norm
+            score = dot_product / denominator if denominator > 0.0 else 0.0
 
             # In fallback mode, penalize documents that are missing query terms
             # so full-match docs still outrank partial-match docs
