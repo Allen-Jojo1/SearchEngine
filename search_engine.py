@@ -91,9 +91,10 @@ class SearchEngine:
 
         with open(self.index_path, "rb") as file:
             file.seek(start_offset)
-
+            count = 0
             while True:
                 line = file.readline()
+                count += 1
 
                 if not line:
                     break
@@ -114,6 +115,7 @@ class SearchEngine:
 
                 # Found the target token.
                 if current_token == target_token:
+                    print(f'Found posting {target_token} at line: {count}')
                     return entry["postings"]
 
                 # Since final_index.jsonl is sorted alphabetically,
