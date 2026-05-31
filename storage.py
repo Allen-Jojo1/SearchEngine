@@ -221,15 +221,23 @@ class Storage:
 
     # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
     def write_alphabet_index(self, final_index_path: str) -> str:
-        # Updated to handle multi-letters like "ab ac ad", with regular letters "a b c d" still existing for
-        #   number or special characters
+        # Updated to handle 3-length multi-letters like "aab aac aad", with regular letters "a b c d" still
+        # existing for number or special characters
         alphabet = "abcdefghijklmnopqrstuvwxyz"
-        alphabet_offsets = {letter: None for letter in alphabet}
+        alphabet_offsets = dict()
+
+        # Creates the empty buffers for each offset combination
         for letter in alphabet:
+            # Crafts the a, b, c combinations
+            alphabet_offsets[letter] = None
             for letter2 in alphabet:
                 # Crafts the aa, ab, ac..., az, ba... combinations
                 alphabet_offsets[letter + letter2] = None
+                for letter3 in alphabet:
+                    # Crafts the aaa, aab, aac..., aaz, baa... combinations
+                    alphabet_offsets[letter + letter2 + letter3] = None
 
+        # Fill in the empty buffers for each offset if available
         with open(final_index_path, "rb") as final_file:
             while True:
                 byte_offset = final_file.tell()
@@ -239,32 +247,42 @@ class Storage:
 
                 token = json.loads(line.decode("utf-8")).get("token", "")
                 if token:
-                    first_char = token[0].lower()
-                    if first_char < "a" or first_char > "z":
-                        continue
+                    char_base = ''
+                    for i in range(min(3, len(token))):
+                        # Loops until length 3 or token ends
+                        current_char = token[i].lower()
+                        if current_char < "a" or current_char > "z":
+                            break
 
-                    if alphabet_offsets[first_char] is None:
-                        alphabet_offsets[first_char] = byte_offset
+                        if alphabet_offsets[char_base + current_char] is None:
+                            alphabet_offsets[char_base + current_char] = byte_offset
 
-                    if len(token) > 1:
-                        second_char = token[1].lower()
-                        if ("a" <= second_char <= "z"
-                                and alphabet_offsets[first_char + second_char] is None):
-                            alphabet_offsets[first_char + second_char] = byte_offset
+                        char_base += current_char
+
 
         # Correct missing values to its previous neighbor value
         last_offset = 0
         for letter in alphabet:
-            if alphabet_offsets[letter] is None:
-                alphabet_offsets[letter] = last_offset
+            letter_base = letter
+            if alphabet_offsets[letter_base] is None:
+                alphabet_offsets[letter_base] = last_offset
             else:
-                last_offset = alphabet_offsets[letter]
+                last_offset = alphabet_offsets[letter_base]
 
             for letter2 in alphabet:
-                if alphabet_offsets[letter + letter2] is None:
-                    alphabet_offsets[letter + letter2] = last_offset
+                letter_base = letter + letter2
+                if alphabet_offsets[letter_base] is None:
+                    alphabet_offsets[letter_base] = last_offset
                 else:
-                    last_offset = alphabet_offsets[letter + letter2]
+                    last_offset = alphabet_offsets[letter_base]
+
+                for letter3 in alphabet:
+                    letter_base = letter + letter2 + letter3
+                    if alphabet_offsets[letter_base] is None:
+                        alphabet_offsets[letter_base] = last_offset
+                    else:
+                        last_offset = alphabet_offsets[letter_base]
+
 
         alphabet_index_path = os.path.join(self._index_dir, "alphabet_index.json")
         with open(alphabet_index_path, "w", encoding="utf-8") as file:

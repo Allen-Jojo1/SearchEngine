@@ -68,20 +68,19 @@ class SearchEngine:
         if not token:
             return 0
 
-        first_char = token[0].lower()
-        if len(token) > 1:
-            second_char = token[1].lower()
-        else:
-            second_char = ''
+        max_token_base_size = 3         # Alphabet supports up to 3 starting characters
+        start_chars = token[:min(len(token), max_token_base_size)]
 
-        if "a" <= first_char <= "z":
-            if second_char == '' or "a" <= second_char <= "z":
-                return int(self.alphabet_offsets.get(first_char + second_char, 0))
+        # Check for non-alphabet characters and use only alphabet character base
+        max_position = 0
+        for char in start_chars:
+            if char < "a" or char > "z":
+                break
             else:
-                # This branch is needed for queries like "a2", where second_char is invalid
-                return int(self.alphabet_offsets.get(first_char, 0))
+                max_position += 1
 
-        return 0
+        return int(self.alphabet_offsets.get(start_chars[:max_position], 0))
+
 
     def _find_postings_for_token(self, target_token: str):
         # Finds the posting list for one token

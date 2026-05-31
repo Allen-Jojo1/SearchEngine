@@ -1,19 +1,19 @@
 ## Testing response time
 # Long queries
-cristina lopes cs121 machine learning class         # 262 ms
-super duper long query                              # 254 ms
-computer science uci python                         # 378 ms
-machine learning database project                   # 418 ms
+cristina lopes cs121 machine learning class         # 137 ms
+super duper long query                              # 35 ms
+computer science uci python                         # 228 ms
+machine learning database project                   # 193 ms
 
 # Short queries
-computer                                            # 211 ms
-software                                            # 91 ms
-engineering                                         # 89 ms
+computer                                            # 189 ms
+software                                            # 53 ms
 
 # Popular-term queries
-computer science                                    # 246 ms
-social science                                      # 129 ms
-ics uci                                             # 177 ms
+computer science                                    # 177 ms
+social science                                      # 57 ms
+ics uci                                             # 170 ms
+project                                             # 189 ms
 
 ## Testing ranking performance
 # Relevance Testing Queries
