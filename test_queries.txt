@@ -16,7 +16,6 @@ ics uci                                             # 133 ms
 project                                             # 141 ms
 
 ## Testing ranking performance
-# Relevance Testing Queries
 professor
 klefstad
 thornton
@@ -27,3 +26,11 @@ artificial intelligence
 research project
 student clubs
 sports
+
+# Comments
+The long queries started off doing poorly in retrieval time, since each token added to the
+posting search time linearly and in big amounts. To solve this, we increased the size of the
+alphabet index to encompass the first 3 letters instead of 1.
+In ranking, "student clubs" and "sports" were showing results for large databases at first,
+instead of their relevant pages. To fix this, we implemented the cosine vector comparison
+method as shown in lecture, and now they find pages relating to their subjects.
