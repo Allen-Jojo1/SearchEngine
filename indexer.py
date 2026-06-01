@@ -12,7 +12,7 @@ import token_processor
 
 
 class Indexer:
-    def __init__(self, analytics_obj, storage_obj):
+    def __init__(self, analytics_obj, storage_obj, anchor_words=None):
         self._doc_id_to_url_dict = dict()
         self._unique_url_hash_set = set()
         self._next_doc_id = 0
@@ -22,13 +22,14 @@ class Indexer:
         self._analytics_obj = analytics_obj
         self._storage_obj = storage_obj
         self._token_processor = token_processor.TokenProcessor()
+        self._anchor_words = anchor_words or {}
         # Added: remember every token seen so unique_tokens in statistics stays correct after partial flushes.
 
 
     def process_full_document_iterator(self, doc_iter):
         # Essentially the main() of this class
         for (url, token_iter) in doc_iter:
-            self._analytics_obj.increment_doc_count()
+            self._analytics_obj.increment_doc_amount()
             self._process_single_document(url, token_iter)
             print(f'Finished processing document URL: {url}')
 
@@ -68,9 +69,20 @@ class Indexer:
                 return
         lst.append(row)
 
+    def _merge_anchor_words(self, token_score_dict: dict, url: str) -> None:
+        # Add anchor text from other pages that link to this URL into the document's tokens.
+        for word in self._anchor_words.get(url, []):
+            if word not in token_score_dict:
+                token_score_dict[word] = [0, 0]
+
+            token_score_dict[word][0] += 1
+            token_score_dict[word][1] += 1
+
     def _process_single_document(self, url: str, token_tuple_iter: 'iter(tuple(str, str))') -> None:
         doc_id = self._assign_url_doc_id_num(url)
-        token_score_dict = self._token_processor.process_tokens(token_tuple_iter)
+        token_score_dict = self._token_processor.process_tokens(token_tuple_iter) or {}
+        self._merge_anchor_words(token_score_dict, url)
+
         # Added: if process_tokens returns nothing (stub), skip instead of calling .items() on None.
         if not token_score_dict:
             return

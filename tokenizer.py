@@ -6,6 +6,7 @@ import os
 import json
 import re
 from typing import Iterator, Tuple, Optional
+from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup #includes requirements.txt for both
 from nltk.stem import PorterStemmer
@@ -36,6 +37,72 @@ def tokenize_text_with_emphasis(text: str, emphasis_type: str) -> Iterator[Tuple
 def stem_token(token: str) -> str:
     # Stem one token, example like..."running" becomes "run".
     return stemmer.stem(token)
+
+
+def _clean_url(url: str) -> str:
+    return url.split("#")[0]
+
+
+def extract_anchor_words_from_page(page_url: str, html_content: str) -> dict[str, list[str]]:
+    # Collect stemmed anchor text tokens keyed by target URL.
+    anchor_words = {}
+
+    try:
+        soup = BeautifulSoup(html_content, "html.parser")
+    except Exception as error:
+        print(f"Skipping anchor extraction for broken HTML: {error}")
+        return anchor_words
+
+    for anchor in soup.find_all("a"):
+        href = anchor.get("href")
+        anchor_text = anchor.get_text(" ", strip=True)
+
+        if not href or not anchor_text:
+            continue
+
+        target_url = _clean_url(urljoin(page_url, href))
+
+        if target_url not in anchor_words:
+            anchor_words[target_url] = []
+
+        for token in tokenize_text(anchor_text):
+            anchor_words[target_url].append(stem_token(token))
+
+    return anchor_words
+
+
+def collect_anchor_words(data_dir: str) -> dict[str, list[str]]:
+    # First pass over the dataset: map target URL -> anchor text tokens from all linking pages.
+    anchor_words = {}
+
+    for root, dirs, files in os.walk(data_dir):
+        for filename in files:
+            if not filename.endswith(".json"):
+                continue
+
+            file_path = os.path.join(root, filename)
+
+            try:
+                with open(file_path, "r", encoding="utf-8") as file:
+                    page = json.load(file)
+
+                page_url = page.get("url", "")
+                content = page.get("content", "")
+
+                if not page_url or not content:
+                    continue
+
+                page_anchors = extract_anchor_words_from_page(_clean_url(page_url), content)
+
+                for target_url, words in page_anchors.items():
+                    if target_url not in anchor_words:
+                        anchor_words[target_url] = []
+                    anchor_words[target_url].extend(words)
+
+            except Exception as error:
+                print(f"Skipping anchor extraction for {file_path}: {error}")
+
+    return anchor_words
 
 
 def tokenize_html(html_content: str) -> Iterator[Tuple[str, str]]:
@@ -87,7 +154,7 @@ def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[Tuple[str, str
             return None
 
         #Remove the fragment part of the URL..anything after #
-        clean_url = url.split("#")[0]
+        clean_url = _clean_url(url)
 
         #Convert this page's HTML content into stemmed tokens
         token_iterator = tokenize_html(content)

@@ -6,7 +6,7 @@ import os
 from analytics import AnalyticsTracker
 from indexer import Indexer
 from storage import Storage
-from tokenizer import tokenize_dataset
+from tokenizer import collect_anchor_words, tokenize_dataset
 
 
 def main():
@@ -20,7 +20,11 @@ def main():
 
     analytics_obj = AnalyticsTracker()                      # Track M1 analytics, like unique token count
     storage_obj = Storage(postings_threshold, index_dir)    # Write partial indexes to disk & merge them
-    indexer = Indexer(analytics_obj, storage_obj)           # Parses data & creates partial index
+
+    print('Collecting anchor words...')
+    anchor_words = collect_anchor_words(data_dir)
+
+    indexer = Indexer(analytics_obj, storage_obj, anchor_words)  # Parses data & creates partial index
 
     doc_iter = tokenize_dataset(data_dir)
     print('Finished tokenization!')
