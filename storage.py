@@ -5,21 +5,22 @@ import math
 import os
 from pathlib import Path
 
-
 def is_alphanum(char: str) -> bool:
     return ("a" <= char <= "z") or ("0" <= char <= "9")
-
 
 class Storage:
     def __init__(self, postings_size_threshold: int,
                  index_dir: str):
         self._postings_size_threshold = postings_size_threshold  # Amount of postings before writing required
-        self._index_dir = index_dir
-        self._partial_index_count = 0
-        self._merge_count = 0
-        self._partial_index_files = []
+        self._index_dir = index_dir     # Used as location for storing partial & merged indexes
+        self._partial_index_count = 0   # Used for naming partial indexes
+        self._merge_count = 0           # Used for naming merged indexes
+        self._partial_index_files = []  # Used to keep track of indexes to merge
         os.makedirs(self._index_dir, exist_ok=True)
 
+    #
+    # Writing partial index
+    #
     def write_partial_index_to_disk(self, inverted_index: dict):
         # inverted_index = dict[str, list[postings_dict]]
         if not inverted_index:
@@ -42,11 +43,16 @@ class Storage:
         self._partial_index_count += 1
 
     def posting_count(self, inverted_index):
-        """How many (token, doc_id) postings are held in this in-memory inverted index."""
+        """Returns the amount of (token, doc_id) postings that are held in this inverted index."""
         total = 0
         for postings in inverted_index.values():
             total += len(postings)
         return total
+
+    def flush_if_threshold_reached(self, inverted_index):
+        """Spill to disk when postings count reaches or surpasses postings_size_threshold."""
+        if self.posting_count(inverted_index) >= self._postings_size_threshold:
+            self.flush_inverted_to_disk(inverted_index)
 
     def flush_inverted_to_disk(self, inverted_index):
         """Write a non-empty inverted index as one partial file, then clear the dict in place."""
@@ -55,46 +61,14 @@ class Storage:
         self.write_partial_index_to_disk(inverted_index)
         inverted_index.clear()
 
-    def flush_if_threshold_reached(self, inverted_index):
-        """Spill to disk when RAM posting count reaches postings_size_threshold."""
-        if self.posting_count(inverted_index) >= self._postings_size_threshold:
-            self.flush_inverted_to_disk(inverted_index)
-
-    def partial_indexes_total_size_kb(self):
-        """Sum on-disk size (KB) of all partial index files written so far."""
-        total = 0.0
-        for fp in self._partial_index_files:
-            total += os.path.getsize(fp) / 1024.0
-        return total
-
-    def get_partial_index_identifier(self, file_path: str) -> str:
-        """
-        Given file path, returns its identifier (number or number dash combination)
-        """
-        filename = os.path.basename(file_path)
-        numbers = '0123456789'
-        for char_index in range(len(filename)):
-            if filename[char_index] in numbers:
-                start_index = char_index
-                break
-        else:
-            return ''
-
-        for char_index in range(len(filename) - 1, -1, -1):
-            if filename[char_index] in numbers:
-                end_index = char_index
-                break
-        else:
-            return ''
-
-        return filename[start_index:end_index + 1]
-
     def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
+        """Given two postings of the same token, merges them into sorted order."""
         assert entry1['token'] == entry2['token']
         postings1 = iter(entry1['postings'])
         postings2 = iter(entry2['postings'])
         final_postings = []
 
+        # Merges two postings using posting1 & 2 as buffers (basically merge sort merging)
         posting1 = None
         posting2 = None
         try:
@@ -113,6 +87,7 @@ class Storage:
         except StopIteration:
             pass
 
+        # Append whatever remains after one of the postings runs out
         try:
             while True:
                 final_postings.append(next(postings1))
@@ -144,6 +119,8 @@ class Storage:
               open(file_path1, 'r', encoding='utf-8') as file1,
               open(file_path2, 'r', encoding='utf-8') as file2):
             while True:
+                # Loop to capture one line from each partial index file, arranging them in sorted order,
+                #   and merging any entry that shares the token name.
                 if line1 is None:
                     line1 = file1.readline()
                     if line1 == '':
@@ -153,7 +130,6 @@ class Storage:
                 if line2 is None:
                     line2 = file2.readline()
                     if line2 == '':
-                        # Crash-prevention using empty dictionary placeholder
                         line2 = '{}'
 
                 if line1 == '{}' and line2 == '{}':
@@ -164,7 +140,7 @@ class Storage:
                 entry2 = json.loads(line2)
 
                 if 'token' in entry1 and 'token' in entry2 and entry1['token'] == entry2['token']:
-                    # All lines exist and equal; merge the two and write it in
+                    # Both lines exist and have same token; merge the two and write it in
                     merged_entry = self.merge_two_entries(entry1, entry2)
                     merged_file.write(json.dumps(merged_entry) + '\n')
                     line1, line2 = None, None
@@ -191,6 +167,7 @@ class Storage:
             while len(self._partial_index_files) > 1:
                 # Iterate the list as a copy to allow mid-iteration modification
                 for file_path in self._partial_index_files[:]:
+                    # Fill in file1 and file2 buffers, then merge when both are full
                     if file1 is None:
                         file1 = file_path
                     elif file2 is None:
@@ -216,6 +193,7 @@ class Storage:
 
         return final_path
 
+
     def delete_all_partial_index_files(self) -> None:
         partial_index_folder = Path(self._index_dir)
         for file in partial_index_folder.iterdir():
@@ -223,6 +201,7 @@ class Storage:
                                    or file.name.startswith('merged_index')):
                 file.unlink()
                 print(f'Removed partial index: {file.name}')
+
 
     # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
     def write_alphabet_index(self, final_index_path: str) -> str:
@@ -264,7 +243,6 @@ class Storage:
 
                         char_base += current_char
 
-
         # Correct missing values to its previous neighbor value
         last_offset = 0
         for letter in alphabet:
@@ -295,6 +273,7 @@ class Storage:
 
         return alphabet_index_path
 
+
     # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
     def write_doc_id_to_url(self, doc_id_to_url_dict: dict) -> str:
         urls_by_doc_id = [None] * len(doc_id_to_url_dict)
@@ -307,10 +286,13 @@ class Storage:
 
         return file_path
 
+
     def write_doc_norms(self, final_index_path: str, total_docs: int) -> str:
-        # Scan the final index once to compute each document's L2 norm.
+        # Scan the final index once to compute each document's L2 norm (total distance).
         # norm(d) = sqrt( sum over all terms t in d of (weighted_tf(t,d) * idf(t))^2 )
         # where weighted_tf = tf + 0.1 * emphasis_weight, matching the dot-product formula in search.
+
+        # Doc norms contains the sqrt() of all term tf-idf scores squared combined
         doc_sq_sums = {}
 
         with open(final_index_path, "r", encoding="utf-8") as f:
@@ -336,20 +318,3 @@ class Storage:
 
         return norms_path
 
-    def get_index_size_kb(self, file_path: str) -> float:
-        # Returns the size of the index file on disk in KB.
-
-        size_bytes = os.path.getsize(file_path)
-        return size_bytes / 1024  #converting to kil byte
-
-    def get_unique_token_count(self, file_path: str) -> int:
-        # Counts unique tokens in a JSONL index file.
-
-        unique_tokens = set()
-
-        with open(file_path, "r", encoding="utf-8") as file:
-            for line in file:
-                entry = json.loads(line)
-                unique_tokens.add(hash(entry["token"]))
-
-        return len(unique_tokens)

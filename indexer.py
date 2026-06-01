@@ -28,7 +28,7 @@ class Indexer:
     def process_full_document_iterator(self, doc_iter):
         # Essentially the main() of this class
         for (url, token_iter) in doc_iter:
-            self._analytics_obj.doc_amount += 1
+            self._analytics_obj.increment_doc_count()
             self._process_single_document(url, token_iter)
             print(f'Finished processing document URL: {url}')
 

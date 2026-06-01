@@ -173,6 +173,18 @@ class SearchEngine:
 
         return self.urls_by_doc_id[doc_id]
 
+    def _remove_duplicate_query_tokens(self, query_tokens: list) -> list[str]:
+        # Remove duplicate query tokens from list, while keeping order
+        unique_query_tokens = []
+        seen_tokens = set()
+
+        for token in query_tokens:
+            if token not in seen_tokens:
+                unique_query_tokens.append(token)
+                seen_tokens.add(token)
+
+        return unique_query_tokens
+
     def search_with_scores(self, query: str, top_k: int = 5) -> list[str]:
         # Main retrieval function.
         # Returns a list of:
@@ -184,17 +196,9 @@ class SearchEngine:
         if not query_tokens:
             return []
 
-        # Remove duplicate query tokens while keeping order
-        unique_query_tokens = []
-        seen_tokens = set()
-
-        for token in query_tokens:
-            if token not in seen_tokens:
-                unique_query_tokens.append(token)
-                seen_tokens.add(token)
+        unique_query_tokens = self._remove_duplicate_query_tokens(query_tokens)
 
         posting_start = time.perf_counter()
-
         posting_dicts = []
 
         for token in unique_query_tokens:

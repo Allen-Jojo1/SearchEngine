@@ -1,4 +1,5 @@
 # analytics.py
+import json
 import os 
 
 class AnalyticsTracker:
@@ -6,18 +7,26 @@ class AnalyticsTracker:
         self.doc_amount = 0
         self.unique_token_amount = 0    # Calculate using unique token set or final combined index on disk
         self.total_size = 0     # Perhaps calculate this at the end
-    
+
+    def increment_doc_amount(self) -> None:
+        self.doc_amount += 1
+
+    def calculate_unique_token_count(self, file_path: str) -> int:
+        # Counts unique tokens in the index file and records it.
+        unique_tokens = set()
+
+        with open(file_path, "r", encoding="utf-8") as file:
+            for line in file:
+                entry = json.loads(line)
+                unique_tokens.add(hash(entry["token"]))
+
+        self.unique_token_amount = len(unique_tokens)
+
     def calculate_index_size_kb(self, file_path: str) -> float:
         # Get size of the final index file in bytes
-
         size_bytes = os.path.getsize(file_path)
         self.total_size = size_bytes / 1024
         return self.total_size
-
-    def set_unique_token_amount(self, unique_token_count: int) -> None:
-        # Store number of unique tokens
-
-        self.unique_token_amount = unique_token_count
 
     def generate_report_text(self) -> str:
         return (
