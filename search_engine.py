@@ -9,6 +9,8 @@ import time
 
 from nltk.stem import PorterStemmer
 
+from storage import is_alphanum
+
 
 class SearchEngine:
     def __init__(self, index_path: str, url_map_path: str, alphabet_index_path: str):
@@ -74,7 +76,7 @@ class SearchEngine:
 
     def _get_start_offset(self, token: str) -> int:
         # Uses alphabet_index.json to decide where to start reading final_index.jsonl
-        # If token starts with a-z, start at that letter's byte offset
+        # If token starts with alphanumeric characters, start at that base's byte offset
         # If not, start from the beginning
 
         if not token:
@@ -86,7 +88,7 @@ class SearchEngine:
         # Check for non-alphabet characters and use only alphabet character base
         max_position = 0
         for char in start_chars:
-            if char < "a" or char > "z":
+            if not is_alphanum(char):
                 break
             else:
                 max_position += 1

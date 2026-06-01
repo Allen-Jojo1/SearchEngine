@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 
 
+def is_alphanum(char: str) -> bool:
+    return ("a" <= char <= "z") or ("0" <= char <= "9")
+
+
 class Storage:
     def __init__(self, postings_size_threshold: int,
                  index_dir: str):
@@ -224,7 +228,7 @@ class Storage:
     def write_alphabet_index(self, final_index_path: str) -> str:
         # Updated to handle 3-length multi-letters like "aab aac aad", with regular letters "a b c d" still
         # existing for number or special characters
-        alphabet = "abcdefghijklmnopqrstuvwxyz"
+        alphabet = "abcdefghijklmnopqrstuvwxyz1234567890"
         alphabet_offsets = dict()
 
         # Creates the empty buffers for each offset combination
@@ -252,7 +256,7 @@ class Storage:
                     for i in range(min(3, len(token))):
                         # Loops until length 3 or token ends
                         current_char = token[i].lower()
-                        if current_char < "a" or current_char > "z":
+                        if not is_alphanum(current_char):
                             break
 
                         if alphabet_offsets[char_base + current_char] is None:
