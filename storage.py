@@ -5,8 +5,10 @@ import math
 import os
 from pathlib import Path
 
+
 def is_alphanum(char: str) -> bool:
     return ("a" <= char <= "z") or ("0" <= char <= "9")
+
 
 class Storage:
     def __init__(self, postings_size_threshold: int,
@@ -61,47 +63,94 @@ class Storage:
         self.write_partial_index_to_disk(inverted_index)
         inverted_index.clear()
 
+    def partial_indexes_total_size_kb(self):
+        """Sum on-disk size (KB) of all partial index files written so far."""
+        total = 0.0
+        for fp in self._partial_index_files:
+            total += os.path.getsize(fp) / 1024.0
+        return total
+
+    def get_partial_index_identifier(self, file_path: str) -> str:
+        """
+        Given file path, returns its identifier (number or number dash combination)
+        """
+        filename = os.path.basename(file_path)
+        numbers = '0123456789'
+        for char_index in range(len(filename)):
+            if filename[char_index] in numbers:
+                start_index = char_index
+                break
+        else:
+            return ''
+
+        for char_index in range(len(filename) - 1, -1, -1):
+            if filename[char_index] in numbers:
+                end_index = char_index
+                break
+        else:
+            return ''
+
+        return filename[start_index:end_index + 1]
+
+    # EXTRA CREDIT CHANGE START: helper for merging postings from the same document
+    def _merge_same_doc_postings(self, posting1: dict, posting2: dict) -> dict:
+        positions1 = posting1.get("positions", [])  # Get the word positions from both postings.
+        positions2 = posting2.get("positions", [])
+
+        # If the same token appears in the same document across partial indexes,
+        # combine the frequency, importance score, and word positions.
+        return {
+            "doc_id": posting1["doc_id"],
+            "frequency": posting1.get("frequency", 0) + posting2.get("frequency", 0),
+            "tfidf_score": posting1.get("tfidf_score", 0.0) + posting2.get("tfidf_score", 0.0),
+            "positions": positions1 + positions2
+        }
+    # EXTRA CREDIT CHANGE END
+
+    # EXTRA CREDIT CHANGE START: updated to merge positions safely
     def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
         """Given two postings of the same token, merges them into sorted order."""
         assert entry1['token'] == entry2['token']
-        postings1 = iter(entry1['postings'])
-        postings2 = iter(entry2['postings'])
+
+        postings1 = entry1['postings']
+        postings2 = entry2['postings']
         final_postings = []
 
-        # Merges two postings using posting1 & 2 as buffers (basically merge sort merging)
-        posting1 = None
-        posting2 = None
-        try:
-            while True:
-                if posting1 is None:
-                    posting1 = next(postings1)
-                if posting2 is None:
-                    posting2 = next(postings2)
+        i = 0
+        j = 0
 
-                if posting1['doc_id'] < posting2['doc_id']:
-                    final_postings.append(posting1)
-                    posting1 = None
-                else:
-                    final_postings.append(posting2)
-                    posting2 = None
-        except StopIteration:
-            pass
+        # Merge the two posting lists while keeping doc_id order.
+        while i < len(postings1) and j < len(postings2):
+            posting1 = postings1[i]
+            posting2 = postings2[j]
 
-        # Append whatever remains after one of the postings runs out
-        try:
-            while True:
-                final_postings.append(next(postings1))
-        except StopIteration:
-            pass
+            if posting1['doc_id'] < posting2['doc_id']:
+                final_postings.append(posting1)
+                i += 1
 
-        try:
-            while True:
-                final_postings.append(next(postings2))
-        except StopIteration:
-            pass
+            elif posting2['doc_id'] < posting1['doc_id']:
+                final_postings.append(posting2)
+                j += 1
+
+            else:
+                # Same token and same doc_id, so merge frequency, score, and positions.
+                final_postings.append(self._merge_same_doc_postings(posting1, posting2))
+                i += 1
+                j += 1
+
+        # Add any leftover postings from the first list.
+        while i < len(postings1):
+            final_postings.append(postings1[i])
+            i += 1
+
+        # Add any leftover postings from the second list.
+        while j < len(postings2):
+            final_postings.append(postings2[j])
+            j += 1
 
         return {'token': entry1['token'],
                 'postings': final_postings}
+    # EXTRA CREDIT CHANGE END
 
     def merge_two_partial_indexes(self, file_path1: str, file_path2: str) -> str:
         """
@@ -115,6 +164,7 @@ class Storage:
         self._merge_count += 1
         line1 = None  # for file1's current line
         line2 = None  # for file2's current line
+
         with (open(merged_path, 'w', encoding='utf-8') as merged_file,
               open(file_path1, 'r', encoding='utf-8') as file1,
               open(file_path2, 'r', encoding='utf-8') as file2):
@@ -144,11 +194,13 @@ class Storage:
                     merged_entry = self.merge_two_entries(entry1, entry2)
                     merged_file.write(json.dumps(merged_entry) + '\n')
                     line1, line2 = None, None
+
                 elif (('token' not in entry2 and 'token' in entry1) or
                       ('token' in entry1 and entry1['token'] < entry2['token'])):
                     # entry1 comes first alphabetically or entry2 finished, write entry1 in
                     merged_file.write(json.dumps(entry1) + '\n')
                     line1 = None
+
                 else:
                     # entry2 comes first alphabetically or entry1 finished, write it in
                     merged_file.write(json.dumps(entry2) + '\n')
@@ -193,7 +245,6 @@ class Storage:
 
         return final_path
 
-
     def delete_all_partial_index_files(self) -> None:
         partial_index_folder = Path(self._index_dir)
         for file in partial_index_folder.iterdir():
@@ -201,7 +252,6 @@ class Storage:
                                    or file.name.startswith('merged_index')):
                 file.unlink()
                 print(f'Removed partial index: {file.name}')
-
 
     # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
     def write_alphabet_index(self, final_index_path: str) -> str:
@@ -266,13 +316,11 @@ class Storage:
                     else:
                         last_offset = alphabet_offsets[letter_base]
 
-
         alphabet_index_path = os.path.join(self._index_dir, "alphabet_index.json")
         with open(alphabet_index_path, "w", encoding="utf-8") as file:
             json.dump(alphabet_offsets, file)
 
         return alphabet_index_path
-
 
     # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
     def write_doc_id_to_url(self, doc_id_to_url_dict: dict) -> str:
@@ -285,7 +333,6 @@ class Storage:
             json.dump(urls_by_doc_id, file)
 
         return file_path
-
 
     def write_doc_norms(self, final_index_path: str, total_docs: int) -> str:
         # Scan the final index once to compute each document's L2 norm (total distance).
@@ -300,9 +347,12 @@ class Storage:
                 entry = json.loads(line)
                 postings = entry.get("postings", [])
                 df = len(postings)
+
                 if df == 0 or total_docs == 0:
                     continue
+
                 idf = math.log(total_docs / df)
+
                 for posting in postings:
                     doc_id = posting["doc_id"]
                     tf = posting.get("frequency", 0)
@@ -317,4 +367,22 @@ class Storage:
             json.dump(doc_norms, f)
 
         return norms_path
+
+    def get_index_size_kb(self, file_path: str) -> float:
+        # Returns the size of the index file on disk in KB.
+
+        size_bytes = os.path.getsize(file_path)
+        return size_bytes / 1024  # converting to kilo byte
+
+    def get_unique_token_count(self, file_path: str) -> int:
+        # Counts unique tokens in a JSONL index file.
+
+        unique_tokens = set()
+
+        with open(file_path, "r", encoding="utf-8") as file:
+            for line in file:
+                entry = json.loads(line)
+                unique_tokens.add(entry["token"])
+
+        return len(unique_tokens)
 
