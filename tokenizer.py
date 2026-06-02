@@ -1,6 +1,8 @@
 # tokenizer.py
 # Iterates through each JSON file in the dataset and returns: (url, token_iterator)
-# Output format:  Iterator[Tuple[str, Iterator[Tuple[str, str]]]] as said on structured document
+# Output format: Iterator[Tuple[str, Iterator[Tuple[str, str, int]]]]
+# Each token tuple is now: (token, emphasis_type, position)
+
 
 import os
 import json
@@ -27,11 +29,19 @@ def tokenize_text(text: str) -> Iterator[str]: #Finds all alphanumeric tokens in
         yield match.group()
 
 
-def tokenize_text_with_emphasis(text: str, emphasis_type: str) -> Iterator[Tuple[str, str]]:
+# EXTRA CREDIT CHANGE START: added position tracking to each token
+def tokenize_text_with_emphasis(text: str, emphasis_type: str, start_position: int) -> Tuple[list[Tuple[str, str, int]], int]:
     # Turn text into tokenn and then stem each token, and attach its emphasis type
+    token_tuples = []
+    position = start_position
+
     for token in tokenize_text(text):
         stemmed_token = stem_token(token)
-        yield stemmed_token, emphasis_type
+        token_tuples.append((stemmed_token, emphasis_type, position))
+        position += 1
+
+    return token_tuples, position
+# EXTRA CREDIT CHANGE END
 
 
 def stem_token(token: str) -> str:
@@ -105,35 +115,55 @@ def collect_anchor_words(data_dir: str) -> dict[str, list[str]]:
     return anchor_words
 
 
-def tokenize_html(html_content: str) -> Iterator[Tuple[str, str]]:
+# EXTRA CREDIT CHANGE START: tokenize_html now returns (token, emphasis_type, position)
+def tokenize_html(html_content: str) -> Iterator[Tuple[str, str, int]]:
+# EXTRA CREDIT CHANGE END
     try:
         soup = BeautifulSoup(html_content, "html.parser")
     except Exception as error:
         print(f"Skipping broken HTML page: {error}")
         return
 
+    # EXTRA CREDIT CHANGE START: position counter for word positions
+    position = 0
+    # EXTRA CREDIT CHANGE END
+
     # Title words are important
     for title_tag in soup.find_all("title"):
         title_text = title_tag.get_text(" ")
-        yield from tokenize_text_with_emphasis(title_text, "title")
+        # EXTRA CREDIT CHANGE START: title tokens now include positions
+        token_tuples, position = tokenize_text_with_emphasis(title_text, "title", position)
+        yield from token_tuples
+        # EXTRA CREDIT CHANGE END
 
     # Header words are important
     for header_tag in soup.find_all(["h1", "h2", "h3"]):
         header_text = header_tag.get_text(" ")
-        yield from tokenize_text_with_emphasis(header_text, "header")
+        # EXTRA CREDIT CHANGE START: header tokens now include positions
+        token_tuples, position = tokenize_text_with_emphasis(header_text, "header", position)
+        yield from token_tuples
+        # EXTRA CREDIT CHANGE END
 
     # Bold words are important
     for bold_tag in soup.find_all(["b", "strong"]):
         bold_text = bold_tag.get_text(" ")
-        yield from tokenize_text_with_emphasis(bold_text, "bold")
+        # EXTRA CREDIT CHANGE START: bold tokens now include positions
+        token_tuples, position = tokenize_text_with_emphasis(bold_text, "bold", position)
+        yield from token_tuples
+        # EXTRA CREDIT CHANGE END
 
     # Normal visible text
     normal_text = soup.get_text(" ")
-    yield from tokenize_text_with_emphasis(normal_text, "none")
+    # EXTRA CREDIT CHANGE START: normal tokens now include positions
+    token_tuples, position = tokenize_text_with_emphasis(normal_text, "none", position)
+    yield from token_tuples
+    # EXTRA CREDIT CHANGE END
 
 
 
-def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[Tuple[str, str]]]]:
+# EXTRA CREDIT CHANGE START: token iterator now contains (token, emphasis_type, position)
+def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[Tuple[str, str, int]]]]:
+# EXTRA CREDIT CHANGE END
     #Reads one JSON file and returns: (url, token_iterator)
     #should return None if the file is missing a URL or content
 
@@ -168,7 +198,9 @@ def tokenize_file(file_path: str) -> Optional[Tuple[str, Iterator[Tuple[str, str
         return None
 
 
-def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[Tuple[str, str]]]]: 
+# EXTRA CREDIT CHANGE START: dataset iterator now yields token iterators with positions
+def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[Tuple[str, str, int]]]]: 
+# EXTRA CREDIT CHANGE END
     # Iterates through all JSON files in the dataset folder
 
     #walk through set folder and all subfolders
@@ -187,6 +219,9 @@ def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[Tuple[str, s
             #If the file was valid, yield URL and token iterator
             if result is not None:
                 yield result
+
+
+
 
 
 
