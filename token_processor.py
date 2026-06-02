@@ -1,7 +1,9 @@
 # token_processor.py
+# Processes tokens of a specific document into a frequency/scoring dictionary
 
-# Processes tokens of a specific document into a frequency
-# dictionary or scoring dictionary
+# Input token format: Iterator[Tuple[str, str, int]]
+# Each token tuple is: (token, emphasis_type, position)
+# Output format: dict[token] -> [frequency, weighted_score, positions]
 
 class TokenProcessor:
     def __init__(self, weight_dict: dict = None):
@@ -14,17 +16,21 @@ class TokenProcessor:
         self._weight_dict = weight_dict
 
 
-    def process_tokens(self, token_tuple_iter: 'iter(tuple(str, str))') -> dict[str, list[int, int]]:
+    # EXTRA CREDIT CHANGE START: now handles position as the third item in each token tuple
+    def process_tokens(self, token_tuple_iter: 'iter(tuple(str, str, int))') -> dict[str, list]:
         token_to_posting_dict = dict()
-        for token, emphasis_type in token_tuple_iter:
+
+        for token, emphasis_type, position in token_tuple_iter:
             if token not in token_to_posting_dict:
-                token_to_posting_dict[token] = [0, 0]
+                token_to_posting_dict[token] = [0, 0, []]
 
             posting = token_to_posting_dict[token]
             posting[0] += 1
             posting[1] += self._emphasis_type_to_weight(emphasis_type)
+            posting[2].append(position)
 
         return token_to_posting_dict
+    # EXTRA CREDIT CHANGE END
 
 
     def _emphasis_type_to_weight(self, emphasis_type: str) -> int:
