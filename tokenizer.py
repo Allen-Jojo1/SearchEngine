@@ -9,10 +9,14 @@ import json
 import re
 from typing import Iterator, Tuple, Optional
 from urllib.parse import urljoin
-
-from bs4 import BeautifulSoup #includes requirements.txt for both
+import warnings
+from bs4 import BeautifulSoup,  XMLParsedAsHTMLWarning, MarkupResemblesLocatorWarning #includes requirements.txt for both
 from nltk.stem import PorterStemmer
 
+# Ignore warning for dataset files that look like XML but are still okay to parse as HTML
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+# Ignore warning for dataset content that looks like a URL instead of normal HTML
+warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
 
 # Create one stemmer object that we reuse for every token
 stemmer = PorterStemmer()
@@ -70,7 +74,10 @@ def extract_anchor_words_from_page(page_url: str, html_content: str) -> dict[str
         if not href or not anchor_text:
             continue
 
-        target_url = _clean_url(urljoin(page_url, href))
+        try:
+            target_url = _clean_url(urljoin(page_url, href))
+        except ValueError:
+            continue
 
         if target_url not in anchor_words:
             anchor_words[target_url] = []
@@ -219,6 +226,7 @@ def tokenize_dataset(data_dir: str) -> Iterator[Tuple[str, Iterator[Tuple[str, s
             #If the file was valid, yield URL and token iterator
             if result is not None:
                 yield result
+
 
 
 
