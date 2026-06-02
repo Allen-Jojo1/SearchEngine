@@ -89,35 +89,60 @@ def extract_anchor_words_from_page(page_url: str, html_content: str) -> dict[str
 
 
 def collect_anchor_words(data_dir: str) -> dict[str, list[str]]:
-    # First pass over the dataset: map target URL -> anchor text tokens from all linking pages.
+    # First pass over the dataset: map target URL -> anchor text tokens from all linking pages
     anchor_words = {}
 
+    # Counts how many JSON files we have checked so we can print progress
+    file_count = 0
+
+    # Walk through the dataset folder and all of its subfolders
     for root, dirs, files in os.walk(data_dir):
         for filename in files:
+            # Skip anything that is not a JSON file
             if not filename.endswith(".json"):
                 continue
 
+            # Count this JSON file as processed
+            file_count += 1
+
+            # Print progress every 1000 files so it does not look stuck
+            if file_count % 1000 == 0:
+                print(f"Collected anchor words from {file_count} files...")
+
+            # Build the full path to the JSON file
             file_path = os.path.join(root, filename)
 
             try:
+                # Open and load the JSON page
                 with open(file_path, "r", encoding="utf-8") as file:
                     page = json.load(file)
 
+                # Get this page's URL and HTML content
                 page_url = page.get("url", "")
                 content = page.get("content", "")
 
+                # If the page is missing either one, skip it
                 if not page_url or not content:
                     continue
 
+                # Extract anchor text from this page
+                # Result format: target_url -> list of stemmed anchor words
                 page_anchors = extract_anchor_words_from_page(_clean_url(page_url), content)
 
+                # Add this page's anchor words into the overall anchor_words dictionary
                 for target_url, words in page_anchors.items():
                     if target_url not in anchor_words:
                         anchor_words[target_url] = []
+
+                    # Add all anchor words pointing to this target URL
                     anchor_words[target_url].extend(words)
 
             except Exception as error:
+                # If one file is broken, skip it instead of crashing the whole indexer
                 print(f"Skipping anchor extraction for {file_path}: {error}")
+
+    # Print final progress when the first pass is done
+    print(f"Finished collecting anchor words from {file_count} files.")
 
     return anchor_words
 
