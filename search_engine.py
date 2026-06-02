@@ -1,6 +1,8 @@
 # search_engine.py
 # Contains the SearchEngine class required for search_main.py
 
+# Extra credit: uses word positions from postings to boost documents where query terms appear close together
+
 import json
 import math
 import os
@@ -138,9 +140,10 @@ class SearchEngine:
 
         return []
 
+    # EXTRA CREDIT CHANGE START: postings now include positions
     def _postings_to_doc_dict(self, postings):
         # Converts postings list into:
-        # doc_id -> {"frequency": frequency, "importance": importance_score}
+        # doc_id -> {"frequency": frequency, "importance": importance_score, "positions": positions}
         #
         # frequency is used for TF.
 
@@ -153,17 +156,21 @@ class SearchEngine:
             # If tfidf_score exists, use it as an importance boost
             # If not, fall back to frequency
             importance = float(posting.get("tfidf_score", frequency))
+            positions = posting.get("positions", [])
 
             if doc_id not in doc_dict:
                 doc_dict[doc_id] = {
                     "frequency": 0,
-                    "importance": 0.0
+                    "importance": 0.0,
+                    "positions": []
                 }
 
             doc_dict[doc_id]["frequency"] += frequency
             doc_dict[doc_id]["importance"] += importance
+            doc_dict[doc_id]["positions"].extend(positions)
 
         return doc_dict
+    # EXTRA CREDIT CHANGE END
 
     def _doc_id_to_url(self, doc_id: int):
         # Converts doc_id into URL using the URL list
@@ -185,7 +192,74 @@ class SearchEngine:
 
         return unique_query_tokens
 
-    def search_with_scores(self, query: str, top_k: int = 5) -> list[str]:
+    # EXTRA CREDIT CHANGE START: use word positions to boost close query terms
+    def _minimum_position_distance(self, positions1, positions2):
+        # If either token has no positions, we cannot calculate distance.
+        if not positions1 or not positions2:
+            return None
+
+        # Sort positions so we can compare them efficiently.
+        positions1 = sorted(positions1)
+        positions2 = sorted(positions2)
+
+        i = 0
+        j = 0
+        best_distance = None
+
+        # Walk through both position lists to find the closest pair.
+        while i < len(positions1) and j < len(positions2):
+            distance = abs(positions1[i] - positions2[j])
+
+            if best_distance is None or distance < best_distance:
+                best_distance = distance
+
+            # Move the pointer with the smaller position.
+            if positions1[i] < positions2[j]:
+                i += 1
+            else:
+                j += 1
+
+        return best_distance
+
+    def _proximity_boost(self, doc_id, posting_dicts):
+        # Proximity only matters for multi-word queries.
+        if len(posting_dicts) < 2:
+            return 0.0
+
+        total_boost = 0.0
+
+        # Compare neighboring query terms, like "machine" then "learning".
+        for i in range(len(posting_dicts) - 1):
+            token1, doc_dict1 = posting_dicts[i]
+            token2, doc_dict2 = posting_dicts[i + 1]
+
+            values1 = doc_dict1.get(doc_id)
+            values2 = doc_dict2.get(doc_id)
+
+            if values1 is None or values2 is None:
+                continue
+
+            positions1 = values1.get("positions", [])
+            positions2 = values2.get("positions", [])
+
+            # Find how close the two query terms appear in this document.
+            min_distance = self._minimum_position_distance(positions1, positions2)
+
+            if min_distance is None:
+                continue
+
+            # Bigger boost if the query terms are right next to each other.
+            if min_distance == 1:
+                total_boost += 2.0
+            elif min_distance <= 3:
+                total_boost += 1.0
+            elif min_distance <= 10:
+                total_boost += 0.5
+
+        return total_boost
+    # EXTRA CREDIT CHANGE END
+
+    def search_with_scores(self, query: str, top_k: int = 5) -> list[tuple[str, float]]:
         # Main retrieval function.
         # Returns a list of:
         #   [(url, score), ...]
@@ -301,6 +375,11 @@ class SearchEngine:
             if using_fallback:
                 coverage = terms_matched / len(posting_dicts)
                 score *= coverage
+
+            # EXTRA CREDIT CHANGE START: add proximity boost from word positions
+            # This helps phrase-like queries rank higher when the words appear close together
+            score += self._proximity_boost(doc_id, posting_dicts)
+            # EXTRA CREDIT CHANGE END
 
             url = self._doc_id_to_url(doc_id)
 
