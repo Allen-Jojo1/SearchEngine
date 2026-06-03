@@ -25,5 +25,10 @@ class IndexerTests(unittest.TestCase):
         self.assertEqual(2, self.indexer._assign_url_doc_id_num('www.yahoo.com'))
         self.assertEqual(0, self.indexer._assign_url_doc_id_num('www.google.com'))
 
+    def test_tokens_only_returns_only_tokens(self):
+        tuples = ('token', 'emphasis', 'position'), ('hello', 'bold', [1])
+
+        self.assertEqual(['token', 'hello'], self.indexer._tokens_only(tuples))
+
 if __name__ == '__main__':
     unittest.main()
