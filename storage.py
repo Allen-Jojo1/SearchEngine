@@ -24,6 +24,8 @@ class Storage:
     # Writing partial index
     #
     def write_partial_index_to_disk(self, inverted_index: dict):
+        """Given a partial index, write it to disk with each entry getting
+        its own json dictionary on a separate line."""
         # inverted_index = dict[str, list[postings_dict]]
         if not inverted_index:
             return
@@ -44,17 +46,6 @@ class Storage:
         self._partial_index_files.append(file_path)
         self._partial_index_count += 1
 
-    def posting_count(self, inverted_index):
-        """Returns the amount of (token, doc_id) postings that are held in this inverted index."""
-        total = 0
-        for postings in inverted_index.values():
-            total += len(postings)
-        return total
-
-    def flush_if_threshold_reached(self, inverted_index):
-        """Spill to disk when postings count reaches or surpasses postings_size_threshold."""
-        if self.posting_count(inverted_index) >= self._postings_size_threshold:
-            self.flush_inverted_to_disk(inverted_index)
 
     def flush_inverted_to_disk(self, inverted_index):
         """Write a non-empty inverted index as one partial file, then clear the dict in place."""
@@ -63,37 +54,26 @@ class Storage:
         self.write_partial_index_to_disk(inverted_index)
         inverted_index.clear()
 
-    def partial_indexes_total_size_kb(self):
-        """Sum on-disk size (KB) of all partial index files written so far."""
-        total = 0.0
-        for fp in self._partial_index_files:
-            total += os.path.getsize(fp) / 1024.0
+
+    def posting_count(self, inverted_index):
+        """Returns the amount of (token, doc_id) postings that are held in the current inverted index."""
+        total = 0
+        for postings in inverted_index.values():
+            total += len(postings)
         return total
 
-    def get_partial_index_identifier(self, file_path: str) -> str:
-        """
-        Given file path, returns its identifier (number or number dash combination)
-        """
-        filename = os.path.basename(file_path)
-        numbers = '0123456789'
-        for char_index in range(len(filename)):
-            if filename[char_index] in numbers:
-                start_index = char_index
-                break
-        else:
-            return ''
 
-        for char_index in range(len(filename) - 1, -1, -1):
-            if filename[char_index] in numbers:
-                end_index = char_index
-                break
-        else:
-            return ''
+    def flush_if_threshold_reached(self, inverted_index):
+        """Flush the inverted index to disk when postings count reaches
+        or surpasses postings_size_threshold."""
+        if self.posting_count(inverted_index) >= self._postings_size_threshold:
+            self.flush_inverted_to_disk(inverted_index)
 
-        return filename[start_index:end_index + 1]
 
-    # EXTRA CREDIT CHANGE START: helper for merging postings from the same document
+    # EXTRA CREDIT CHANGE: helper for merging postings merges position as well.
     def _merge_same_doc_postings(self, posting1: dict, posting2: dict) -> dict:
+        """Given two same-token postings with the same doc_id, merges all of its entries,
+        including frequency, importance score, and position list."""
         positions1 = posting1.get("positions", [])  # Get the word positions from both postings.
         positions2 = posting2.get("positions", [])
 
@@ -105,9 +85,8 @@ class Storage:
             "tfidf_score": posting1.get("tfidf_score", 0.0) + posting2.get("tfidf_score", 0.0),
             "positions": positions1 + positions2
         }
-    # EXTRA CREDIT CHANGE END
 
-    # EXTRA CREDIT CHANGE START: updated to merge positions safely
+
     def merge_two_entries(self, entry1: dict, entry2: dict) -> dict:
         """Given two postings of the same token, merges them into sorted order."""
         assert entry1['token'] == entry2['token']
@@ -127,11 +106,9 @@ class Storage:
             if posting1['doc_id'] < posting2['doc_id']:
                 final_postings.append(posting1)
                 i += 1
-
             elif posting2['doc_id'] < posting1['doc_id']:
                 final_postings.append(posting2)
                 j += 1
-
             else:
                 # Same token and same doc_id, so merge frequency, score, and positions.
                 final_postings.append(self._merge_same_doc_postings(posting1, posting2))
@@ -150,12 +127,12 @@ class Storage:
 
         return {'token': entry1['token'],
                 'postings': final_postings}
-    # EXTRA CREDIT CHANGE END
+
 
     def merge_two_partial_indexes(self, file_path1: str, file_path2: str) -> str:
         """
         Given two file paths, merges the partial indexes into new file
-        and returns new file path
+        and returns new file path.
         """
         merged_path = os.path.join(
             self._index_dir,
@@ -209,7 +186,7 @@ class Storage:
         return merged_path
 
     def merge_all_partial_indexes(self, final_filename: str = "final_index.jsonl") -> str:
-        # Merges all partial index files into one final index file.
+        """Merges all partial index files into one final index file."""
         final_path = os.path.join(self._index_dir, final_filename)
 
         # Merge two partial indexes at one time
@@ -245,7 +222,9 @@ class Storage:
 
         return final_path
 
+
     def delete_all_partial_index_files(self) -> None:
+        """Deletes all remaining partial or merged index files."""
         partial_index_folder = Path(self._index_dir)
         for file in partial_index_folder.iterdir():
             if file.is_file() and (file.name.startswith('partial_index')
@@ -253,8 +232,10 @@ class Storage:
                 file.unlink()
                 print(f'Removed partial index: {file.name}')
 
-    # Writes a-z byte offsets (not character positions) into final_index.jsonl for search seeks.
+
     def write_alphabet_index(self, final_index_path: str) -> str:
+        """Writes a-z byte offsets (not character positions)
+        into final_index.jsonl for search seeks."""
         # Updated to handle 3-length multi-letters like "aab aac aad", with regular letters "a b c d" still
         # existing for number or special characters
         alphabet = "abcdefghijklmnopqrstuvwxyz1234567890"
@@ -322,8 +303,9 @@ class Storage:
 
         return alphabet_index_path
 
-    # Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids.
+
     def write_doc_id_to_url(self, doc_id_to_url_dict: dict) -> str:
+        """Saves the doc_id-to-URL map to disk so search can return URLs from posting doc_ids."""
         urls_by_doc_id = [None] * len(doc_id_to_url_dict)
         for doc_id, url in doc_id_to_url_dict.items():
             urls_by_doc_id[doc_id] = url
@@ -334,7 +316,10 @@ class Storage:
 
         return file_path
 
+
     def write_doc_norms(self, final_index_path: str, total_docs: int) -> str:
+        """Computes each document's L2 norm score at final index path,
+        then writes the results into disk."""
         # Scan the final index once to compute each document's L2 norm (total distance).
         # norm(d) = sqrt( sum over all terms t in d of (weighted_tf(t,d) * idf(t))^2 )
         # where weighted_tf = tf + 0.1 * emphasis_weight, matching the dot-product formula in search.

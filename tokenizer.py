@@ -1,4 +1,6 @@
 # tokenizer.py
+# Extra Credit Changes: Position & Anchor Words
+
 # Iterates through each JSON file in the dataset and returns: (url, token_iterator)
 # Output format: Iterator[Tuple[str, Iterator[Tuple[str, str, int]]]]
 # Each token tuple is now: (token, emphasis_type, position)

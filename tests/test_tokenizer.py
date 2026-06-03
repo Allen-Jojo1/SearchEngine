@@ -92,6 +92,7 @@ class TestTokenizer(unittest.TestCase):
                             <h1>Fresh Apples</h1>
                             <p>I need bananas today.</p>
                             <b>Buy Milk</b>
+                            <a href="google.com">Google Here</a>
                         </body>
                     </html>
                 """,
@@ -121,6 +122,9 @@ class TestTokenizer(unittest.TestCase):
 
             self.assertIn(("banana", "none", 7), tokens)
             self.assertIn(("today", "none", 8), tokens)
+
+            self.assertIn(("googl", "none", 11), tokens)
+            self.assertIn(("here", "none", 12), tokens)
 
             dataset_results = list(tokenize_dataset(temp_dir))
 

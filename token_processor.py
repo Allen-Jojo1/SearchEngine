@@ -16,8 +16,10 @@ class TokenProcessor:
         self._weight_dict = weight_dict
 
 
-    # EXTRA CREDIT CHANGE START: now handles position as the third item in each token tuple
+    # EXTRA CREDIT CHANGE: now handles position as the third item in each token tuple
     def process_tokens(self, token_tuple_iter: 'iter(tuple(str, str, int))') -> dict[str, list]:
+        """Given an iterator of token information, returns a frequency/importance score dictionary
+        for each unique token, where token -> (frequency, importance score, position_list)."""
         token_to_posting_dict = dict()
 
         for token, emphasis_type, position in token_tuple_iter:
@@ -30,10 +32,11 @@ class TokenProcessor:
             posting[2].append(position)
 
         return token_to_posting_dict
-    # EXTRA CREDIT CHANGE END
 
 
     def _emphasis_type_to_weight(self, emphasis_type: str) -> int:
+        """Returns the weight associated with the token's emphasis type,
+        defaulting to none if not in known emphasis types."""
         if emphasis_type not in self._weight_dict:
             emphasis_type = 'none'
 
@@ -41,6 +44,8 @@ class TokenProcessor:
 
 
     def _check_weight_dict_has_correct_format(self, weight_dict: dict) -> None:
+        """Checks whether the weight dictionary mapping has all required
+        emphasis types. Raises ValueError if not."""
         required_terms = 'none', 'bold', 'header', 'title'
         for term in required_terms:
             if term not in weight_dict:
