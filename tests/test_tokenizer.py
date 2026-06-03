@@ -39,10 +39,10 @@ class TestTokenizer(unittest.TestCase):
         self.assertIn("connect", stemmed)
 
     def test_tokenize_text_with_emphasis(self):
-        result = list(tokenize_text_with_emphasis("running dogs", "bold"))
+        result, position = list(tokenize_text_with_emphasis("running dogs", "bold", 0))
 
-        self.assertIn(("run", "bold"), result)
-        self.assertIn(("dog", "bold"), result)
+        self.assertIn(("run", "bold", 0), result)
+        self.assertIn(("dog", "bold", 1), result)
 
     def test_tokenize_html(self):
         html = """
@@ -60,19 +60,19 @@ class TestTokenizer(unittest.TestCase):
 
         tokens = list(tokenize_html(html))
 
-        self.assertIn(("cook", "title"), tokens)
-        self.assertIn(("dinner", "title"), tokens)
+        self.assertIn(("cook", "title", 0), tokens)
+        self.assertIn(("dinner", "title", 1), tokens)
 
-        self.assertIn(("chicken", "header"), tokens)
-        self.assertIn(("taco", "header"), tokens)
+        self.assertIn(("chicken", "header", 2), tokens)
+        self.assertIn(("taco", "header", 3), tokens)
 
-        self.assertIn(("veri", "bold"), tokens)
-        self.assertIn(("spici", "bold"), tokens)
+        self.assertIn(("veri", "bold", 4), tokens)
+        self.assertIn(("spici", "bold", 5), tokens)
 
-        self.assertIn(("make", "none"), tokens)
-        self.assertIn(("3", "none"), tokens)
-        self.assertIn(("chicken", "none"), tokens)
-        self.assertIn(("taco", "none"), tokens)
+        self.assertIn(("make", "none", 6), tokens)
+        self.assertIn(("3", "none", 7), tokens)
+        self.assertIn(("chicken", "none", 8), tokens)
+        self.assertIn(("taco", "none", 9), tokens)
 
     def test_file_and_dataset(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -110,17 +110,17 @@ class TestTokenizer(unittest.TestCase):
 
             self.assertEqual(url, "https://example.com/my-page")
 
-            self.assertIn(("groceri", "title"), tokens)
-            self.assertIn(("list", "title"), tokens)
+            self.assertIn(("groceri", "title", 1), tokens)
+            self.assertIn(("list", "title", 2), tokens)
 
-            self.assertIn(("fresh", "header"), tokens)
-            self.assertIn(("appl", "header"), tokens)
+            self.assertIn(("fresh", "header", 3), tokens)
+            self.assertIn(("appl", "header", 4), tokens)
 
-            self.assertIn(("buy", "bold"), tokens)
-            self.assertIn(("milk", "bold"), tokens)
+            self.assertIn(("buy", "bold", 5), tokens)
+            self.assertIn(("milk", "bold", 6), tokens)
 
-            self.assertIn(("banana", "none"), tokens)
-            self.assertIn(("today", "none"), tokens)
+            self.assertIn(("banana", "none", 7), tokens)
+            self.assertIn(("today", "none", 8), tokens)
 
             dataset_results = list(tokenize_dataset(temp_dir))
 

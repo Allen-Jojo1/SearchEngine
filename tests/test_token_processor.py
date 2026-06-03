@@ -35,18 +35,18 @@ class TokenProcessorTests(unittest.TestCase):
 
 
     def test_processing_tokens_work_with_none_as_default(self):
-        tokens = ('like', 'none'), ('turtle', 'None'), ('animal', '')
-        expected_dict = {'like': [1, 1],
-                         'turtle': [1, 1],
-                         'animal': [1, 1]}
+        tokens = ('like', 'none', 1), ('turtle', 'None', 2), ('animal', '', 3)
+        expected_dict = {'like': [1, 1, [1]],
+                         'turtle': [1, 1, [2]],
+                         'animal': [1, 1, [3]]}
         self.assertEqual(expected_dict, self.token_processor.process_tokens(tokens))
 
 
     def test_processing_tokens_work_with_weight(self):
-        tokens = ('like', 'bold'), ('turtle', 'header'), ('animal', 'title')
-        expected_dict = {'like': [1, 2],
-                         'turtle': [1, 5],
-                         'animal': [1, 5]}
+        tokens = ('like', 'bold', 3), ('turtle', 'header', 2), ('animal', 'title', 1)
+        expected_dict = {'like': [1, 2, [3]],
+                         'turtle': [1, 5, [2]],
+                         'animal': [1, 5, [1]]}
         self.assertEqual(expected_dict, self.token_processor.process_tokens(tokens))
 
 
