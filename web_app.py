@@ -1,4 +1,6 @@
 import os
+import time
+
 from flask import Flask, request, render_template_string
 from search_engine import SearchEngine
 
@@ -21,7 +23,7 @@ HTML = """
     </form>
 
     {% if query %}
-        <h2>Top 5 results for "{{ query }}"</h2>
+        <h2>Top 5 results for "{{ query }}" ({{ time_spent }} ms)</h2>
         {% if results %}
             <ol>
             {% for url, score in results %}
@@ -43,11 +45,14 @@ HTML = """
 def home():
     query = request.args.get("q", "").strip()
     results = []
+    time_spent = 0
 
     if query:
+        start_time = time.perf_counter()
         results = engine.search_with_scores(query, top_k=5)
+        time_spent = int((time.perf_counter() - start_time) * 1000)
 
-    return render_template_string(HTML, query=query, results=results)
+    return render_template_string(HTML, query=query, results=results, time_spent=time_spent)
 
 if __name__ == "__main__":
     app.run(debug=True)

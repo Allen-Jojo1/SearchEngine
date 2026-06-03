@@ -368,21 +368,4 @@ class Storage:
 
         return norms_path
 
-    def get_index_size_kb(self, file_path: str) -> float:
-        # Returns the size of the index file on disk in KB.
-
-        size_bytes = os.path.getsize(file_path)
-        return size_bytes / 1024  # converting to kilo byte
-
-    def get_unique_token_count(self, file_path: str) -> int:
-        # Counts unique tokens in a JSONL index file.
-
-        unique_tokens = set()
-
-        with open(file_path, "r", encoding="utf-8") as file:
-            for line in file:
-                entry = json.loads(line)
-                unique_tokens.add(entry["token"])
-
-        return len(unique_tokens)
 
