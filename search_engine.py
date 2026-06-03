@@ -135,7 +135,7 @@ class SearchEngine:
 
                 # Found the target token.
                 if current_token == target_token:
-                    print(f'Found posting {target_token} at line: {count}')
+                    # print(f'Found posting {target_token} at line: {count}')
                     return entry["postings"]
 
                 # Since final_index.jsonl is sorted alphabetically,
@@ -278,7 +278,7 @@ class SearchEngine:
         for token in tokens:
             posting_find_start = time.perf_counter()
             postings = self._find_postings_for_token(token)
-            print(f'{token} - Finding postings: {int((time.perf_counter() - posting_find_start) * 1000)}')
+            # print(f'{token} - Finding postings: {int((time.perf_counter() - posting_find_start) * 1000)}')
 
             if not postings:
                 # Token missing from index entirely — skip it for ranked union,
@@ -405,7 +405,7 @@ class SearchEngine:
             return []
 
         posting_end = time.perf_counter()
-        print(f'Finding postings: {int((posting_end - posting_start) * 1000)} ms')
+        # print(f'Finding postings: {int((posting_end - posting_start) * 1000)} ms')
 
         # Step 3: Perform boolean AND retrieval first
         common_doc_ids = self._perform_boolean_and_retrieval(posting_dicts)
@@ -436,13 +436,13 @@ class SearchEngine:
                                              query_norm)
 
         scoring_end = time.perf_counter()
-        print(f'Scoring results: {int((scoring_end - posting_end) * 1000)} ms')
+        # print(f'Scoring results: {int((scoring_end - posting_end) * 1000)} ms')
 
         # Sort by highest score
         # If scores tie, sort alphabetically by URL
         scored_results.sort(key=lambda result: (-result[1], result[0]))
         sorting_end = time.perf_counter()
-        print(f'Sorting all results: {int((sorting_end - scoring_end) * 1000)} ms')
+        # print(f'Sorting all results: {int((sorting_end - scoring_end) * 1000)} ms')
 
         return scored_results[:top_k]
 
