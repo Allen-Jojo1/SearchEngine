@@ -22,7 +22,7 @@ def main():
     storage_obj = Storage(postings_threshold, index_dir)    # Write partial indexes to disk & merge them
 
     print('Collecting anchor words...')
-    anchor_words = extract_anchor_words_from_directory(data_dir)  # Very big dictionary of anchor words
+    anchor_words = extract_anchor_words_from_directory(data_dir)
 
     indexer = Indexer(analytics_obj, storage_obj, anchor_words)
 
